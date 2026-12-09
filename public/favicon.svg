@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#12141a"/>
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#5aa9ff" stroke-width="28"/>
+  <text x="256" y="300" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="150" fill="#eef0f5">BP</text>
+  <circle cx="256" cy="80" r="26" fill="#ffd25a"/>
+</svg>
