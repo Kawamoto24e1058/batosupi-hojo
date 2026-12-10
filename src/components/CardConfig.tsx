@@ -110,6 +110,27 @@ export function CardConfig({
           コアが Lv1 のコア数を下回ると自動で消滅します（戻るで取り消せます）。
         </p>
         {!nexus && (
+          <div className="row">
+            <span className="muted small">シンボル</span>
+            <div className="chips">
+              {[1, 2, 3].map((n) => (
+                <button
+                  key={n}
+                  className={`btn chip ${(spirit.symbols ?? 1) === n ? 'on' : ''}`}
+                  onClick={() => onChange({ symbols: n })}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <span className="muted small">（アタックが通ったときに減らすライフの数）</span>
+          </div>
+        )}
+        <label className="check">
+          <input type="checkbox" checked={!!spirit.shinkaiho} onChange={(e) => onChange({ shinkaiho: e.target.checked })} />
+          《真界放》（ソウルコアが置かれていれば Lv2）
+        </label>
+        {!nexus && (
           <label className="check">
             <input type="checkbox" checked={!!spirit.noDeplete} onChange={(e) => onChange({ noDeplete: e.target.checked })} />
             このカードは自動で消滅させない

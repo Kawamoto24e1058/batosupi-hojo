@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AddSpiritSheet } from './components/AddSpiritSheet'
+import { BattleBar } from './components/BattleBar'
+import { CoreDragProvider } from './components/CoreDrag'
 import { GuideSheet } from './components/GuideSheet'
 import { LogSheet } from './components/LogSheet'
 import { Mat } from './components/Mat'
@@ -198,17 +200,22 @@ export default function App() {
 
   const openSpirit = panel?.kind === 'spirit' ? game.players[panel.side].spirits.find((s) => s.id === panel.id) : undefined
 
+  const battle = <BattleBar game={game} evals={evals} dispatch={dispatch} />
+
   return (
+    <CoreDragProvider dispatch={dispatch}>
     <div className={`board ${view}`}>
       {view === 'single' ? (
         <>
           {toolbar(other(own))}
+          {battle}
           {mat(own)}
         </>
       ) : (
         <>
           {mat('opp')}
           {toolbar()}
+          {battle}
           {mat('me')}
         </>
       )}
@@ -298,5 +305,6 @@ export default function App() {
       )}
       {roomPanel}
     </div>
+    </CoreDragProvider>
   )
 }

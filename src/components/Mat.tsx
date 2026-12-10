@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { cardKey, type CardEval } from '../game/cards'
+import { soulOf } from '../game/cores'
+import { dropAttr } from './coreDragContext'
 import type { QuickSummon, SummonSpec } from '../game/summon'
 import { BPPicker } from './BPPicker'
 import { nameOf, turnPlayerOf, type Expiry, type GameEvent, type GameState, type Side, type Spirit } from '../game/model'
@@ -67,9 +69,11 @@ function TurnBar({
           )}
           {step === 'attack' && (
             <>
-              <button className="btn" onClick={() => dispatch({ type: 'endBattle' })} title="「バトル中」の修整を消す">
-                バトル終了
-              </button>
+              {!game.battle && (
+                <button className="btn" onClick={() => dispatch({ type: 'endBattle' })} title="「バトル中」の修整を消す">
+                  バトル終了
+                </button>
+              )}
               <button className="btn primary" onClick={() => next()}>
                 アタック終了 ▶
               </button>
@@ -134,6 +138,7 @@ export function Mat({
   const quickNexus = quick.filter((q) => q.spec.card?.kind === 'nexus')
   const quickSpirits = quick.filter((q) => q.spec.card?.kind !== 'nexus')
   const core = game.setup.coreEnabled
+  const [paying, setPaying] = useState(false)
   const [picking, setPicking] = useState<{ id: string; sign: 1 | -1 } | null>(null)
   const pickSpirit = picking && player.spirits.find((s) => s.id === picking.id)
   const tp = turnPlayerOf(game.setup, game.turn)
@@ -155,7 +160,7 @@ export function Mat({
     <section className={`mat ${side} ${flip ? 'flip' : ''} ${active ? 'active' : ''} ${core ? '' : 'nocore'}`}>
       <TurnBar game={game} side={side} controls={controls} dispatch={dispatch} />
 
-      <div className="zone life">
+      <div className="zone life" data-drop={core ? dropAttr(side, 'life') : undefined}>
         <div className="zone-label">ライフ</div>
         <div className="zone-row">
           <button className="btn sm" onClick={() => dispatch({ type: 'life', side, delta: -1 })} aria-label="ライフを減らす">
@@ -166,11 +171,11 @@ export function Mat({
             ＋
           </button>
         </div>
-        <CoreDots count={player.life} slots={game.setup.life} />
+        <CoreDots count={player.life} slots={game.setup.life} drag={core ? { side, loc: 'life' } : undefined} />
       </div>
 
       {core && (
-        <div className="zone reserve">
+        <div className="zone reserve" data-drop={dropAttr(side, 'reserve')}>
           <div className="zone-label">リザーブ</div>
           <div className="zone-row">
             <button className="btn sm" onClick={() => dispatch({ type: 'reserve', side, delta: -1 })} aria-label="リザーブを減らす">
@@ -181,7 +186,7 @@ export function Mat({
               ＋
             </button>
           </div>
-          <CoreDots count={player.reserve} />
+          <CoreDots count={player.reserve} soul={soulOf(player) === 'reserve'} drag={{ side, loc: 'reserve' }} />
         </div>
       )}
 
@@ -192,6 +197,7 @@ export function Mat({
           {nexuses.map((s) => (
             <SpiritCard
               key={s.id}
+              side={side}
               spirit={s}
               ev={evals.get(cardKey(side, s.id))!}
               showCores={core}
@@ -241,6 +247,7 @@ export function Mat({
           {spirits.map((s) => (
             <SpiritCard
               key={s.id}
+              side={side}
               spirit={s}
               ev={evals.get(cardKey(side, s.id))!}
               showCores={core}
@@ -328,7 +335,7 @@ export function Mat({
       </div>
 
       {core && (
-        <div className="zone trash">
+        <div className="zone trash" data-drop={dropAttr(side, 'trash')}>
           <div className="zone-label">トラッシュ</div>
           <div className="zone-row">
             <button
@@ -344,13 +351,36 @@ export function Mat({
               className="btn sm"
               onClick={() => dispatch({ type: 'trash', side, delta: 1 })}
               disabled={player.reserve === 0}
-              aria-label="コストを払う（リザーブからトラッシュへ）"
+              aria-label="リザーブからトラッシュへ1個"
             >
               ＋
             </button>
           </div>
-          <CoreDots count={player.trash} />
-          <p className="zone-note">＋でリザーブからコストを払う</p>
+          <CoreDots count={player.trash} soul={soulOf(player) === 'trash'} drag={{ side, loc: 'trash' }} />
+          {paying ? (
+            <div className="pay-chips" role="group" aria-label="払うコスト">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                <button
+                  key={n}
+                  className="btn chip"
+                  disabled={n > player.reserve}
+                  onClick={() => {
+                    dispatch({ type: 'trash', side, delta: n })
+                    setPaying(false)
+                  }}
+                >
+                  {n}
+                </button>
+              ))}
+              <button className="btn ghost sm" onClick={() => setPaying(false)}>
+                やめる
+              </button>
+            </div>
+          ) : (
+            <button className="btn sm pay-btn" disabled={player.reserve === 0} onClick={() => setPaying(true)}>
+              コストを払う
+            </button>
+          )}
         </div>
       )}
     </section>

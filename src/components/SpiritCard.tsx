@@ -1,5 +1,7 @@
 import type { CardEval } from '../game/cards'
-import { fmtSigned, type Spirit } from '../game/model'
+import { useRef } from 'react'
+import { fmtSigned, type Side, type Spirit } from '../game/model'
+import { dropAttr } from './coreDragContext'
 import { EXPIRY_ICON } from './expiry'
 import { useCardGesture, useLongPress } from '../hooks'
 import { CoreDots } from './CoreDots'
@@ -34,6 +36,7 @@ export type CardMode = 'gesture' | 'dock'
 
 /** フィールドに置かれたカード。疲労すると実物と同じく横向きになる */
 export function SpiritCard({
+  side,
   spirit,
   ev,
   showCores,
@@ -53,6 +56,7 @@ export function SpiritCard({
   onCore,
   onBP,
 }: {
+  side: Side
   spirit: Spirit
   ev: CardEval
   showCores: boolean
@@ -79,6 +83,17 @@ export function SpiritCard({
 }) {
   const nexus = spirit.kind === 'nexus'
   const gesture = mode === 'gesture'
+  const ref = useRef<HTMLDivElement>(null)
+  /** コアの列を（ドラッグせずに）押したときも、カードの左右タップと同じに扱う */
+  const footTap = (e: { clientX: number }) => {
+    const r = ref.current?.getBoundingClientRect()
+    if (!r || !gesture || moveTarget || !showCores) return onTap()
+    let rx = (e.clientX - r.left) / r.width
+    if (flipped) rx = 1 - rx
+    if (rx < 1 / 3) onCore(-1)
+    else if (rx > 2 / 3) onCore(1)
+    else onTap()
+  }
   const g = useCardGesture(
     {
       onTap: (zone) => {
@@ -117,6 +132,8 @@ export function SpiritCard({
   return (
     <div className={`slot ${spirit.heavy ? 'heavy' : spirit.exhausted ? 'exhausted' : ''}`}>
       <div
+        ref={ref}
+        data-drop={showCores ? dropAttr(side, `card:${spirit.id}`) : undefined}
         className={`card ${nexus ? 'nexus' : ''} ${tone} ${selected ? 'selected' : ''} ${moveTarget ? 'move-target' : ''} ${gesture ? 'gesture' : ''}`}
         role="button"
         tabIndex={0}
@@ -170,7 +187,16 @@ export function SpiritCard({
           </div>
         )}
         <div className="card-foot">
-          {showCores && <CoreDots count={spirit.cores} size="sm" max={6} />}
+          {showCores && (
+            <CoreDots
+              count={spirit.cores}
+              soul={!!spirit.soul}
+              size="sm"
+              max={6}
+              drag={{ side, loc: `card:${spirit.id}` }}
+              onTap={footTap}
+            />
+          )}
           {showCores && spirit.cores === 0 && !nexus && <span className="warn-text">コア0</span>}
           {spirit.memo && <span className="memo-badge">📝</span>}
         </div>

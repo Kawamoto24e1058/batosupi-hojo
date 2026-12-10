@@ -17,6 +17,7 @@ export type Cond =
   | { t: 'mySpiritsGe'; n: number }
   | { t: 'exhausted' }
   | { t: 'ready' }
+  | { t: 'soulHere' }
 
 /** 誘発のタイミング（お知らせを出すだけ） */
 export type TriggerOn = 'summon' | 'attack' | 'block' | 'destroy' | 'start' | 'end'
@@ -46,6 +47,10 @@ export interface CardDef {
   /** コアが Lv1 コストを下回っても自動で消滅させない */
   noDeplete?: boolean
   effects?: CardEffect[]
+  /** シンボルの数（ライフを減らす数。ダブルシンボルなら 2） */
+  symbols?: number
+  /** 《真界放》：ソウルコアが置かれていれば Lv2 として扱う（総合ルール 12-2-1-1） */
+  shinkaiho?: boolean
 }
 
 export const TRIGGER_LABEL: Record<TriggerOn, string> = {
@@ -75,6 +80,8 @@ export function condLabel(c: Cond): string {
       return 'このカードが疲労中'
     case 'ready':
       return 'このカードが回復状態'
+    case 'soulHere':
+      return 'このカードにソウルコアがある'
   }
 }
 
@@ -104,9 +111,11 @@ export function lvCostsOf(s: Spirit): number[] {
 export function lvOf(s: Spirit, coreEnabled: boolean): number {
   if (!coreEnabled) return 1
   let lv = 0
-  lvCostsOf(s).forEach((c, i) => {
+  const costs = lvCostsOf(s)
+  costs.forEach((c, i) => {
     if (s.cores >= c) lv = i + 1
   })
+  if (s.shinkaiho && s.soul && costs.length >= 2) lv = Math.max(lv, 2)
   return lv
 }
 
@@ -145,6 +154,8 @@ function holds(g: GameState, side: Side, card: Spirit, c: Cond): boolean {
       return card.exhausted
     case 'ready':
       return !card.exhausted
+    case 'soulHere':
+      return !!card.soul
     default:
       return false
   }

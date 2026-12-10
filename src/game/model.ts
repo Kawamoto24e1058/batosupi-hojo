@@ -1,4 +1,5 @@
 import { baseBPOf, effectChangeNotes, shouldDeplete, triggerNotes, type CardDef, type TriggerOn } from './cards'
+import { cardLeaves, LOC_LABEL, moveCores, type CoreLoc, type SoulLoc, type SoulMode } from './cores'
 import { INITIAL_LIFE, INITIAL_RESERVE, STEP_LABEL, stepsForTurn, type Format, type StepId } from './rules'
 
 export type Side = 'me' | 'opp'
@@ -33,6 +34,8 @@ export interface Spirit extends CardDef {
   heavy: boolean
   memo: string
   mods: Mod[]
+  /** ソウルコアが置かれている */
+  soul?: boolean
 }
 
 export interface PlayerState {
@@ -40,6 +43,14 @@ export interface PlayerState {
   reserve: number
   trash: number
   spirits: Spirit[]
+  /** ソウルコアの場所（古いデータは undefined＝リザーブ） */
+  soul?: SoulLoc
+}
+
+/** 進行中のバトル（アタックで始まり、バトル終了で消える） */
+export interface Battle {
+  attacker: { side: Side; id: string }
+  blocker?: { side: Side; id: string }
 }
 
 export interface Setup {
@@ -66,11 +77,15 @@ export interface GameState {
   turn: number
   step: StepId
   players: Record<Side, PlayerState>
+  battle?: Battle | null
 }
 
 export type GameEvent =
   | { type: 'nextStep'; until?: StepId }
-  | { type: 'endBattle' }
+  /** 結果（破壊・ライフ減少）をまとめて反映してバトルを終える */
+  | { type: 'endBattle'; destroy?: { side: Side; id: string }[]; damage?: { side: Side; n: number } }
+  /** コアを1個ずつ動かす（ドラッグ）。soul=true はソウルコア */
+  | { type: 'core'; side: Side; from: CoreLoc; to: CoreLoc; n: number; soul?: boolean }
   | { type: 'life'; side: Side; delta: number }
   | { type: 'reserve'; side: Side; delta: number }
   | { type: 'trash'; side: Side; delta: number }
@@ -112,11 +127,30 @@ function depleteIfNeeded(state: GameState, side: Side, id: string, notes: string
   const sp = state.players[side].spirits.find((x) => x.id === id)
   if (!sp || !shouldDeplete(sp, state.setup.coreEnabled)) return state
   notes.push(`「${sp.name}」はLv1コストを満たさないため消滅${sp.cores > 0 ? `（コア ${sp.cores} 個をリザーブへ）` : ''}`)
-  return mapPlayer(state, side, (p) => ({
-    ...p,
-    reserve: p.reserve + sp.cores,
-    spirits: p.spirits.filter((x) => x.id !== id),
-  }))
+  return leaveField(state, side, id)
+}
+
+/** コアを動かす（コア管理オフのときは何もしない） */
+function mv(state: GameState, side: Side, from: CoreLoc, to: CoreLoc, n: number, soul: SoulMode = 'auto') {
+  if (!state.setup.coreEnabled) return { state, moved: 0, soulMoved: false }
+  const r = moveCores(state.players[side], from, to, n, soul)
+  return { state: mapPlayer(state, side, () => r.player), moved: r.moved, soulMoved: r.soulMoved }
+}
+
+/** カードをフィールドから離す（乗っているコアはすべてリザーブへ） */
+function leaveField(state: GameState, side: Side, id: string): GameState {
+  const sp = state.players[side].spirits.find((x) => x.id === id)
+  if (!sp) return state
+  const next = mv(state, side, `card:${id}`, 'reserve', sp.cores).state
+  const battle =
+    next.battle && next.battle.attacker.side === side && next.battle.attacker.id === id ? null : next.battle
+  return { ...mapPlayer(next, side, (p) => cardLeaves(p, id)), battle }
+}
+
+/** ライフを減らす。減ったコアはリザーブへ（8-1-5-1 / マニュアル「Cores from Life reduced by an attack are moved to the Reserve」） */
+function loseLife(state: GameState, side: Side, n: number): GameState {
+  if (!state.setup.coreEnabled) return mapPlayer(state, side, (p) => ({ ...p, life: clamp0(p.life - n) }))
+  return mv(state, side, 'life', 'reserve', n).state
 }
 
 function triggers(state: GameState, side: Side, ids: string[] | 'all', on: TriggerOn, notes: string[]) {
@@ -126,7 +160,13 @@ function triggers(state: GameState, side: Side, ids: string[] | 'all', on: Trigg
 }
 
 export function initialState(setup: Setup): GameState {
-  const p = (): PlayerState => ({ life: setup.life, reserve: setup.coreEnabled ? setup.reserve : 0, trash: 0, spirits: [] })
+  const p = (): PlayerState => ({
+    life: setup.life,
+    reserve: setup.coreEnabled ? setup.reserve : 0,
+    trash: 0,
+    spirits: [],
+    soul: 'reserve',
+  })
   return { setup, turn: 1, step: 'start', players: { me: p(), opp: p() } }
 }
 
@@ -178,7 +218,7 @@ function enterStep(state: GameState, notes: string[]): GameState {
       // 7-3-2 ボイドからコア1個をリザーブへ
       if (!coreEnabled) return state
       notes.push(`${nameOf(state.setup, tp)}のリザーブ +1（コアステップ）`)
-      return mapPlayer(state, tp, (p) => ({ ...p, reserve: p.reserve + 1 }))
+      return mv(state, tp, 'void', 'reserve', 1).state
     case 'refresh': {
       // 7-5-2 フィールドのカードをすべて回復、トラッシュのコアをすべてリザーブへ
       // 重疲労は1回のリフレッシュで疲労状態になる（公式ルールマニュアル HEAVY EXHAUST）
@@ -187,10 +227,9 @@ function enterStep(state: GameState, notes: string[]): GameState {
       if (p0.spirits.some((s) => s.exhausted)) notes.push(`${who}のスピリットを回復`)
       if (p0.spirits.some((s) => s.heavy)) notes.push(`重疲労のスピリットは疲労状態へ`)
       if (coreEnabled && p0.trash > 0) notes.push(`${who}のトラッシュのコア ${p0.trash} 個をリザーブへ`)
-      return mapPlayer(state, tp, (p) => ({
+      const refreshed = mv(state, tp, 'trash', 'reserve', p0.trash).state
+      return mapPlayer(refreshed, tp, (p) => ({
         ...p,
-        reserve: coreEnabled ? p.reserve + p.trash : p.reserve,
-        trash: coreEnabled ? 0 : p.trash,
         spirits: p.spirits.map((s) =>
           s.heavy ? { ...s, heavy: false, exhausted: true } : s.exhausted ? { ...s, exhausted: false } : s,
         ),
@@ -216,7 +255,8 @@ function advanceOnce(state: GameState, notes: string[]): GameState {
   const steps = stepsForTurn(state.setup.format, state.turn)
   const i = steps.indexOf(state.step)
   let next: GameState
-  if (state.step === 'attack') next = dropMods(state, (m) => m.expiry === 'battle', notes, 'バトル終了で消えました')
+  if (state.step === 'attack')
+    next = { ...dropMods(state, (m) => m.expiry === 'battle', notes, 'バトル終了で消えました'), battle: null }
   else next = state
   if (i < steps.length - 1) {
     next = { ...next, step: steps[i + 1] }
@@ -239,43 +279,63 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
       }
       return { state: next, notes }
     }
-    case 'endBattle':
-      return { state: dropMods(s, (m) => m.expiry === 'battle', notes, 'バトル終了で消えました'), notes }
+    case 'endBattle': {
+      let next = s
+      for (const d of ev.destroy ?? []) {
+        const sp = next.players[d.side].spirits.find((x) => x.id === d.id)
+        if (!sp) continue
+        notes.push(...triggerNotes(next, d.side, sp, 'destroy'))
+        next = leaveField(next, d.side, d.id)
+      }
+      if (ev.damage) next = loseLife(next, ev.damage.side, ev.damage.n)
+      return { state: { ...dropMods(next, (m) => m.expiry === 'battle', notes, 'バトル終了で消えました'), battle: null }, notes }
+    }
     case 'life':
+      if (ev.delta < 0) return { state: loseLife(s, ev.side, -ev.delta), notes }
+      if (!s.setup.coreEnabled) return { state: mapPlayer(s, ev.side, (p) => ({ ...p, life: p.life + ev.delta })), notes }
+      return { state: mv(s, ev.side, 'void', 'life', ev.delta).state, notes }
+    case 'reserve':
+      if (!s.setup.coreEnabled) return { state: s, notes }
       return {
-        state: mapPlayer(s, ev.side, (p) => {
-          const life = clamp0(p.life + ev.delta)
-          const moved = p.life - life // 減った分
-          // ライフから減ったコアはリザーブへ（8-1-5-1 / マニュアル「Cores from Life reduced by an attack are moved to the Reserve」）
-          return { ...p, life, reserve: s.setup.coreEnabled && moved > 0 ? p.reserve + moved : p.reserve }
-        }),
+        state: ev.delta > 0 ? mv(s, ev.side, 'void', 'reserve', ev.delta).state : mv(s, ev.side, 'reserve', 'void', -ev.delta).state,
         notes,
       }
-    case 'reserve':
-      return { state: mapPlayer(s, ev.side, (p) => ({ ...p, reserve: clamp0(p.reserve + ev.delta) })), notes }
     case 'trash':
       return {
+        state: ev.delta > 0 ? mv(s, ev.side, 'reserve', 'trash', ev.delta).state : mv(s, ev.side, 'trash', 'reserve', -ev.delta).state,
+        notes,
+      }
+    case 'core': {
+      if (!s.setup.coreEnabled) return { state: s, notes }
+      const r = mv(s, ev.side, ev.from, ev.to, ev.n, ev.soul ? 'only' : 'avoid')
+      if (r.moved === 0 && ev.soul && (ev.to === 'life' || ev.to === 'void'))
+        notes.push('ソウルコアはライフやボイドには置けません（ソウルコアを対象とした効果を除く）')
+      let next = r.state
+      if (ev.from.startsWith('card:')) next = depleteIfNeeded(next, ev.side, ev.from.slice(5), notes)
+      return { state: next, notes }
+    }
+    case 'addSpirit': {
+      // コストを払ってから（リザーブ→トラッシュ）コアを置く（リザーブ→カード）
+      const want = Math.max(0, ev.cost ?? 0)
+      const placed = {
         state: mapPlayer(s, ev.side, (p) => {
-          const d = ev.delta > 0 ? Math.min(ev.delta, p.reserve) : -Math.min(-ev.delta, p.trash)
-          return { ...p, reserve: p.reserve - d, trash: p.trash + d }
+          const sp: Spirit = { ...ev.card, ...(ev.cost !== undefined ? { cost: ev.cost } : {}), id: ev.id, name: ev.name, baseBP: ev.baseBP, cores: 0, exhausted: false, heavy: false, memo: '', mods: [], soul: false }
+          return { ...p, spirits: [...p.spirits, sp] }
         }),
         notes,
       }
-    case 'addSpirit':
-      return {
-        state: mapPlayer(s, ev.side, (p) => {
-          const core = s.setup.coreEnabled
-          const want = Math.max(0, ev.cost ?? 0)
-          const paid = core ? Math.min(want, p.reserve) : 0
-          if (core && paid < want) notes.push(`リザーブが足りず、コストは ${paid} だけ払いました（軽減分はコストを減らして入力）`)
-          const cores = core ? Math.min(ev.cores, p.reserve - paid) : 0
-          if (core && cores < ev.cores) notes.push(`リザーブが足りず、置いたコアは ${cores} 個です`)
-          const sp: Spirit = { ...ev.card, ...(ev.cost !== undefined ? { cost: ev.cost } : {}), id: ev.id, name: ev.name, baseBP: ev.baseBP, cores, exhausted: false, heavy: false, memo: '', mods: [] }
-          notes.push(...triggerNotes(s, ev.side, sp, 'summon'))
-          return { ...p, reserve: p.reserve - paid - cores, trash: p.trash + paid, spirits: [...p.spirits, sp] }
-        }),
-        notes,
-      }
+      let next = placed.state
+      const core = s.setup.coreEnabled
+      const paid = mv(next, ev.side, 'reserve', 'trash', want)
+      next = paid.state
+      if (core && paid.moved < want) notes.push(`リザーブが足りず、コストは ${paid.moved} だけ払いました（軽減分はコストを減らして入力）`)
+      const put = mv(next, ev.side, 'reserve', `card:${ev.id}`, ev.cores)
+      next = put.state
+      if (core && put.moved < ev.cores) notes.push(`リザーブが足りず、置いたコアは ${put.moved} 個です`)
+      const sp = next.players[ev.side].spirits.find((x) => x.id === ev.id)!
+      notes.push(...triggerNotes(next, ev.side, sp, 'summon'))
+      return { state: next, notes }
+    }
     case 'configCard': {
       const next = mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, ...ev.def }))
       return { state: depleteIfNeeded(next, ev.side, ev.id, notes), notes }
@@ -288,18 +348,14 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
         })),
         notes,
       }
-    case 'removeSpirit':
-      return {
-        state: mapPlayer(s, ev.side, (p) => {
-          const sp = p.spirits.find((x) => x.id === ev.id)
-          if (!sp) return p
-          // 破壊・消滅したスピリットのコアはリザーブへ（総合ルール 10-2 / マニュアル Battle Resolution）
-          if (!ev.reason) notes.push(...triggerNotes(s, ev.side, sp, 'destroy'))
-          if (s.setup.coreEnabled && sp.cores > 0) notes.push(`コア ${sp.cores} 個をリザーブへ`)
-          return { ...p, reserve: p.reserve + sp.cores, spirits: p.spirits.filter((x) => x.id !== ev.id) }
-        }),
-        notes,
-      }
+    case 'removeSpirit': {
+      const sp = s.players[ev.side].spirits.find((x) => x.id === ev.id)
+      if (!sp) return { state: s, notes }
+      // 破壊・消滅したスピリットのコアはリザーブへ（総合ルール 10-2 / マニュアル Battle Resolution）
+      if (!ev.reason) notes.push(...triggerNotes(s, ev.side, sp, 'destroy'))
+      if (s.setup.coreEnabled && sp.cores > 0) notes.push(`コア ${sp.cores} 個${sp.soul ? '（ソウルコア含む）' : ''}をリザーブへ`)
+      return { state: leaveField(s, ev.side, ev.id), notes }
+    }
     case 'editSpirit':
       return {
         state: mapSpirit(s, ev.side, ev.id, (sp) => ({
@@ -319,19 +375,23 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
         state: mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, mods: sp.mods.filter((m) => m.id !== ev.modId) })),
         notes,
       }
-    case 'exhaust':
+    case 'exhaust': {
       if (ev.reason) triggers(s, ev.side, [ev.id], ev.reason, notes)
+      let battle = s.battle ?? null
+      if (ev.reason === 'attack') battle = { attacker: { side: ev.side, id: ev.id } }
+      if (ev.reason === 'block' && battle) battle = { ...battle, blocker: { side: ev.side, id: ev.id } }
       return {
-        state: mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, exhausted: ev.state !== 'ready', heavy: ev.state === 'heavy' })),
+        state: {
+          ...mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, exhausted: ev.state !== 'ready', heavy: ev.state === 'heavy' })),
+          battle,
+        },
         notes,
       }
+    }
     case 'moveCore': {
-      const p = s.players[ev.side]
-      const from = p.spirits.find((x) => x.id === ev.from)
-      const to = p.spirits.find((x) => x.id === ev.to)
-      if (!s.setup.coreEnabled || !from || !to || from.cores === 0 || ev.from === ev.to) return { state: s, notes }
-      let next = mapSpirit(s, ev.side, ev.from, (x) => ({ ...x, cores: x.cores - 1 }))
-      next = mapSpirit(next, ev.side, ev.to, (x) => ({ ...x, cores: x.cores + 1 }))
+      const from = s.players[ev.side].spirits.find((x) => x.id === ev.from)
+      if (!from) return { state: s, notes }
+      let next = mv(s, ev.side, `card:${ev.from}`, `card:${ev.to}`, 1).state
       next = depleteIfNeeded(next, ev.side, ev.from, notes)
       if (next.players[ev.side].spirits.some((x) => x.id === ev.from && x.cores === 0))
         notes.push(`「${from.name}」のコアが0個です`)
@@ -343,12 +403,11 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
     case 'memo':
       return { state: mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, memo: ev.memo })), notes }
     case 'spiritCore': {
-      const p = s.players[ev.side]
-      const sp = p.spirits.find((x) => x.id === ev.id)
+      const sp = s.players[ev.side].spirits.find((x) => x.id === ev.id)
       if (!sp) return { state: s, notes }
-      const d = ev.delta > 0 ? Math.min(ev.delta, p.reserve) : -Math.min(-ev.delta, sp.cores)
-      let next = mapSpirit(s, ev.side, ev.id, (x) => ({ ...x, cores: x.cores + d }))
-      next = mapPlayer(next, ev.side, (pp) => ({ ...pp, reserve: pp.reserve - d }))
+      const d = ev.delta
+      let next =
+        d > 0 ? mv(s, ev.side, 'reserve', `card:${ev.id}`, d).state : mv(s, ev.side, `card:${ev.id}`, 'reserve', -d).state
       if (d < 0) next = depleteIfNeeded(next, ev.side, ev.id, notes)
       if (next.players[ev.side].spirits.some((x) => x.id === ev.id && x.cores === 0)) notes.push(`「${sp.name}」のコアが0個です`)
       return { state: next, notes }
@@ -380,8 +439,16 @@ export function describe(before: GameState, after: GameState, ev: GameEvent): st
       return after.turn !== before.turn
         ? `ターン${after.turn}（${nameOf(after.setup, turnPlayerOf(after.setup, after.turn))}）${STEP_LABEL[after.step]}ステップへ`
         : `${STEP_LABEL[after.step]}ステップへ`
-    case 'endBattle':
-      return 'バトル終了'
+    case 'endBattle': {
+      const parts: string[] = []
+      for (const d of ev.destroy ?? []) parts.push(`${nameOf(before.setup, d.side)}「${spiritName(before, d.side, d.id)}」を破壊`)
+      if (ev.damage) parts.push(`${nameOf(before.setup, ev.damage.side)}ライフ −${ev.damage.n}（${before.players[ev.damage.side].life}→${after.players[ev.damage.side].life}）`)
+      return parts.length ? `バトル終了：${parts.join('、')}` : 'バトル終了'
+    }
+    case 'core': {
+      const nm = (id: string) => spiritName(before, ev.side, id)
+      return `${who}${ev.soul ? 'ソウルコア' : `コア${ev.n > 1 ? ev.n : ''}`} ${LOC_LABEL(ev.from, nm)}→${LOC_LABEL(ev.to, nm)}`
+    }
     case 'life':
       return `${who}ライフ ${fmtSigned(ev.delta)}（${before.players[ev.side].life}→${after.players[ev.side].life}）`
     case 'reserve':
