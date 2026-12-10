@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { AddSpiritSheet } from './components/AddSpiritSheet'
 import { LogSheet } from './components/LogSheet'
-import { PlayerArea } from './components/PlayerArea'
+import { Mat } from './components/Mat'
 import { SettingsSheet } from './components/SettingsSheet'
 import { SetupScreen } from './components/SetupScreen'
 import { SpiritSheet } from './components/SpiritSheet'
-import { TurnBar } from './components/TurnBar'
+import { Toolbar } from './components/Toolbar'
 import { turnPlayerOf, type Side } from './game/model'
 import { useMediaQuery, useWakeLock } from './hooks'
 import { newId, useStore } from './store'
@@ -31,13 +31,13 @@ export default function App() {
   const { coreEnabled } = game.setup
   const flipFor = (side: Side) => shared && side === 'opp'
 
-  const area = (side: Side) => (
-    <PlayerArea
+  const mat = (side: Side) => (
+    <Mat
+      game={game}
       side={side}
-      player={game.players[side]}
-      coreEnabled={coreEnabled}
-      isTurnPlayer={tp === side}
       flip={flipFor(side)}
+      // 自分側のみモードでは相手ターンも自分の画面で進める
+      controls={!shared || tp === side}
       dispatch={dispatch}
       onOpenSpirit={(id) => setPanel({ kind: 'spirit', side, id })}
       onAdd={() => setPanel({ kind: 'add', side })}
@@ -48,21 +48,34 @@ export default function App() {
 
   return (
     <div className={`board ${shared ? 'shared' : 'single'}`}>
-      {shared && area('opp')}
-      <TurnBar
-        game={game}
-        canUndo={store.canUndo}
-        canRedo={store.canRedo}
-        onNext={() => dispatch({ type: 'nextStep' })}
-        onSkipToMain={() => dispatch({ type: 'nextStep', until: 'main' })}
-        onEndBattle={() => dispatch({ type: 'endBattle' })}
-        onUndo={store.undo}
-        onRedo={store.redo}
-        onLog={() => setPanel({ kind: 'log' })}
-        onSettings={() => setPanel({ kind: 'settings' })}
-        oppLife={shared ? undefined : game.players.opp.life}
-      />
-      {area('me')}
+      {!shared && (
+        <Toolbar
+          game={game}
+          showOpp
+          canUndo={store.canUndo}
+          canRedo={store.canRedo}
+          dispatch={dispatch}
+          onUndo={store.undo}
+          onRedo={store.redo}
+          onLog={() => setPanel({ kind: 'log' })}
+          onSettings={() => setPanel({ kind: 'settings' })}
+        />
+      )}
+      {shared && mat('opp')}
+      {shared && (
+        <Toolbar
+          game={game}
+          showOpp={false}
+          canUndo={store.canUndo}
+          canRedo={store.canRedo}
+          dispatch={dispatch}
+          onUndo={store.undo}
+          onRedo={store.redo}
+          onLog={() => setPanel({ kind: 'log' })}
+          onSettings={() => setPanel({ kind: 'settings' })}
+        />
+      )}
+      {mat('me')}
 
       {panel?.kind === 'spirit' && openSpirit && (
         <SpiritSheet

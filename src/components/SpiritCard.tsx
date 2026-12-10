@@ -1,11 +1,12 @@
 import { currentBP, fmtSigned, type Mod, type Spirit } from '../game/model'
 import { useLongPress } from '../hooks'
+import { CoreDots } from './CoreDots'
 
 const EXPIRY_SHORT: Record<Mod['expiry'], string> = {
-  battle: 'バトル',
-  turnEnd: 'ターン',
-  oppTurnEnd: '相手T',
-  permanent: '常時',
+  battle: 'バトル中',
+  turnEnd: 'ターン終了まで',
+  oppTurnEnd: '相手ターン終了まで',
+  permanent: 'ずっと',
 }
 
 /** 「基本 5000 ＋3000 −2000 ＝ 6000」形式の内訳 */
@@ -15,15 +16,16 @@ export function BPBreakdown({ spirit }: { spirit: Spirit }) {
     <div className="breakdown">
       <span className="bd-base">基本 {spirit.baseBP}</span>
       {spirit.mods.map((m) => (
-        <span key={m.id} className={`bd-mod ${m.value >= 0 ? 'up' : 'down'} pop`}>
+        <span key={m.id} className={`bd-mod ${m.value >= 0 ? 'up' : 'down'}`}>
           {fmtSigned(m.value)}
         </span>
       ))}
-      {spirit.mods.length > 0 && <span className="bd-total">＝ {total}</span>}
+      <span className="bd-total">＝ {total}</span>
     </div>
   )
 }
 
+/** フィールドに置かれたカード。疲労すると実物と同じく横向きになる */
 export function SpiritCard({
   spirit,
   showCores,
@@ -38,38 +40,43 @@ export function SpiritCard({
   const press = useLongPress(onToggleExhaust, onOpen)
   const bp = currentBP(spirit)
   const diff = bp - spirit.baseBP
+  const tone = diff > 0 ? 'up' : diff < 0 ? 'down' : ''
   return (
-    <div
-      className={`spirit ${spirit.exhausted ? 'exhausted' : ''} ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}`}
-      role="button"
-      tabIndex={0}
-      aria-label={`${spirit.name} BP ${bp}${spirit.exhausted ? ' 疲労' : ''}`}
-      {...press}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') onOpen()
-        if (e.key === ' ') onToggleExhaust()
-      }}
-    >
-      <div className="spirit-name">{spirit.name}</div>
-      <div key={bp} className="spirit-bp pop">
-        {bp}
-      </div>
-      <div className="spirit-mods">
-        {spirit.mods.map((m) => (
-          <span key={m.id} className={`chip ${m.value >= 0 ? 'up' : 'down'}`}>
-            {fmtSigned(m.value)}
-            <small>{EXPIRY_SHORT[m.expiry]}</small>
-          </span>
-        ))}
-      </div>
-      <div className="spirit-foot">
-        {showCores && (
-          <span className={`core-badge ${spirit.cores === 0 ? 'warn' : ''}`} aria-label={`コア${spirit.cores}`}>
-            ● {spirit.cores}
-          </span>
+    <div className={`slot ${spirit.exhausted ? 'exhausted' : ''}`}>
+      <div
+        className={`card ${tone}`}
+        role="button"
+        tabIndex={0}
+        aria-label={`${spirit.name} BP ${bp}${spirit.exhausted ? ' 疲労中' : ''}`}
+        {...press}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') onOpen()
+          if (e.key === ' ') onToggleExhaust()
+        }}
+      >
+        <div className="card-name">{spirit.name}</div>
+        <div className="card-bp-label">BP</div>
+        <div key={bp} className="card-bp pop">
+          {bp}
+        </div>
+        {diff !== 0 && (
+          <div className={`card-diff ${tone}`}>
+            {spirit.baseBP} {fmtSigned(diff)}
+          </div>
         )}
-        {spirit.memo && <span className="memo-badge">メモ</span>}
-        {spirit.exhausted && <span className="ex-badge">疲労</span>}
+        <ul className="card-mods">
+          {spirit.mods.map((m) => (
+            <li key={m.id} className={m.value >= 0 ? 'up' : 'down'}>
+              <b>{fmtSigned(m.value)}</b> {EXPIRY_SHORT[m.expiry]}
+            </li>
+          ))}
+        </ul>
+        <div className="card-foot">
+          {showCores && <CoreDots count={spirit.cores} size="sm" max={6} />}
+          {showCores && spirit.cores === 0 && <span className="warn-text">コア0</span>}
+          {spirit.memo && <span className="memo-badge">📝</span>}
+        </div>
+        {spirit.exhausted && <div className="card-ex">疲労</div>}
       </div>
     </div>
   )
