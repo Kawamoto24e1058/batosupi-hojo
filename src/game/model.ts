@@ -267,7 +267,33 @@ function advanceOnce(state: GameState, notes: string[]): GameState {
   return enterStep(next, notes)
 }
 
+/** コアを動かすだけの操作。続けて行っている間は消滅を待つ（置き換え中に一時的に0になっても消えない） */
+const CORE_ONLY = new Set<GameEvent['type']>(['core', 'spiritCore', 'moveCore'])
+
+/** Lv1 コストを満たさないカード */
+export function pendingDepletion(state: GameState): { side: Side; id: string }[] {
+  const out: { side: Side; id: string }[] = []
+  for (const side of ['me', 'opp'] as Side[])
+    for (const sp of state.players[side].spirits) if (shouldDeplete(sp, state.setup.coreEnabled)) out.push({ side, id: sp.id })
+  return out
+}
+
+/**
+ * 1つの操作を適用する。
+ * コアの移動が続いている間は Lv1 コスト不足のカードを「消滅待ち」として残し、
+ * それ以外の操作（ステップ進行・BP修整・召喚など）の直前にまとめて消滅させる。
+ * 実際の対戦でコアを置き換えている途中に一時的に0個になっても、すぐには消えない。
+ */
 export function apply(state: GameState, ev: GameEvent): ApplyResult {
+  if (CORE_ONLY.has(ev.type)) return applyOne(state, ev)
+  const notes: string[] = []
+  let s = state
+  for (const d of pendingDepletion(s)) s = depleteIfNeeded(s, d.side, d.id, notes)
+  const r = applyOne(s, ev)
+  return { state: r.state, notes: [...notes, ...r.notes] }
+}
+
+function applyOne(state: GameState, ev: GameEvent): ApplyResult {
   const notes: string[] = []
   const s = state
   switch (ev.type) {
@@ -311,7 +337,6 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
       if (r.moved === 0 && ev.soul && (ev.to === 'life' || ev.to === 'void'))
         notes.push('ソウルコアはライフやボイドには置けません（ソウルコアを対象とした効果を除く）')
       let next = r.state
-      if (ev.from.startsWith('card:')) next = depleteIfNeeded(next, ev.side, ev.from.slice(5), notes)
       return { state: next, notes }
     }
     case 'addSpirit': {
@@ -338,7 +363,7 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
     }
     case 'configCard': {
       const next = mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, ...ev.def }))
-      return { state: depleteIfNeeded(next, ev.side, ev.id, notes), notes }
+      return { state: next, notes }
     }
     case 'setModExpiry':
       return {
@@ -392,7 +417,6 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
       const from = s.players[ev.side].spirits.find((x) => x.id === ev.from)
       if (!from) return { state: s, notes }
       let next = mv(s, ev.side, `card:${ev.from}`, `card:${ev.to}`, 1).state
-      next = depleteIfNeeded(next, ev.side, ev.from, notes)
       if (next.players[ev.side].spirits.some((x) => x.id === ev.from && x.cores === 0))
         notes.push(`「${from.name}」のコアが0個です`)
       return { state: next, notes }
@@ -408,7 +432,6 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
       const d = ev.delta
       let next =
         d > 0 ? mv(s, ev.side, 'reserve', `card:${ev.id}`, d).state : mv(s, ev.side, `card:${ev.id}`, 'reserve', -d).state
-      if (d < 0) next = depleteIfNeeded(next, ev.side, ev.id, notes)
       if (next.players[ev.side].spirits.some((x) => x.id === ev.id && x.cores === 0)) notes.push(`「${sp.name}」のコアが0個です`)
       return { state: next, notes }
     }

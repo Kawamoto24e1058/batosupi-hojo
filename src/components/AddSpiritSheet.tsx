@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { quickLabel, type SummonSpec } from '../game/summon'
 import type { SavedCard } from '../store'
 import { Sheet } from './Sheet'
+import { ColorChips } from './ColorChips'
+import type { CardColor } from '../game/cards'
 
 const BP_PRESETS = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 12000, 15000]
 const COSTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
@@ -57,6 +59,7 @@ export function AddSpiritSheet({
   const [cost, setCost] = useState(0)
   const [cores, setCores] = useState(nexus ? 0 : Math.min(1, reserve))
   const [manage, setManage] = useState(false)
+  const [color, setColor] = useState<CardColor | undefined>(undefined)
   const cards = myCards.filter((c) => (c.def.kind === 'nexus') === nexus)
 
   const add = (baseBP: number) => {
@@ -65,7 +68,7 @@ export function AddSpiritSheet({
       baseBP,
       cost: coreEnabled ? cost : 0,
       cores: coreEnabled ? cores : 0,
-      card: nexus ? { kind: 'nexus' } : undefined,
+      card: nexus || color ? { ...(nexus ? { kind: 'nexus' as const } : {}), ...(color ? { color } : {}) } : undefined,
     })
     onClose()
   }
@@ -101,6 +104,13 @@ export function AddSpiritSheet({
           </div>
         </section>
       )}
+
+      <section className="compact">
+        <h3>
+          色 <span className="muted small">（任意・カードの枠の色）</span>
+        </h3>
+        <ColorChips value={color} onPick={setColor} />
+      </section>
 
       {coreEnabled && (
         <>

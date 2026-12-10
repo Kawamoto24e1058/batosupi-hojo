@@ -36,8 +36,14 @@ export type CardEffect =
   | (EffectBase & { kind: 'trigger'; on: TriggerOn; text: string })
 
 /** カードに後から設定できる情報（召喚時に一緒に渡すこともできる） */
+/** カードの色（枠の色に使う） */
+export type CardColor = 'red' | 'purple' | 'green' | 'white' | 'yellow' | 'blue'
+export const COLOR_LABEL: Record<CardColor, string> = { red: '赤', purple: '紫', green: '緑', white: '白', yellow: '黄', blue: '青' }
+
 export interface CardDef {
   kind?: CardKind
+  /** null＝色なしに戻した（同期で消えないよう undefined ではなく null） */
+  color?: CardColor | null
   /** 召喚・配置コスト（すぐ出すボタン用のメモ。軽減前） */
   cost?: number
   /** 各 Lv に必要なコア数（例 [1, 3, 5]） */

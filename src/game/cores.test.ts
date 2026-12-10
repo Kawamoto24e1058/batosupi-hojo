@@ -41,6 +41,7 @@ describe('ソウルコア', () => {
       add('a', 0),
       { type: 'core', side: 'me', from: 'reserve', to: 'card:a', n: 1, soul: true },
       { type: 'spiritCore', side: 'me', id: 'a', delta: -1 },
+      { type: 'nextStep' },
     ])
     expect(state.players.me.spirits).toHaveLength(0)
     expect(state.players.me.soul).toBe('reserve')

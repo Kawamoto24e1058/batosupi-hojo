@@ -114,7 +114,9 @@ export function SpiritCard({
   const bp = ev.total
   const diff = bp - ev.base
   const tone = diff > 0 ? 'up' : diff < 0 ? 'down' : ''
-  const showLv = nexus || (spirit.lvCosts?.length ?? 0) > 0
+  const lvRows = (spirit.lvCosts ?? []).map((cost, i) => ({ lv: i + 1, cost, bp: spirit.lvBPs?.[i] }))
+  // Lv1 コストを満たさず、ほかの操作をすると消滅する
+  const depleting = showCores && !nexus && !spirit.noDeplete && ev.lv === 0
   const notes = ev.effects.filter((e) => e.effect.kind === 'note')
   const triggers = ev.effects.filter((e) => e.effect.kind === 'trigger').length
   const p = g.preview
@@ -134,7 +136,7 @@ export function SpiritCard({
       <div
         ref={ref}
         data-drop={showCores ? dropAttr(side, `card:${spirit.id}`) : undefined}
-        className={`card ${nexus ? 'nexus' : ''} ${tone} ${selected ? 'selected' : ''} ${moveTarget ? 'move-target' : ''} ${gesture ? 'gesture' : ''}`}
+        className={`card ${nexus ? 'nexus' : ''} ${spirit.color ? `c-${spirit.color}` : ''} ${depleting ? 'depleting' : ''} ${tone} ${selected ? 'selected' : ''} ${moveTarget ? 'move-target' : ''} ${gesture ? 'gesture' : ''}`}
         role="button"
         tabIndex={0}
         aria-label={`${spirit.name}${nexus ? ' ネクサス' : ` BP ${bp}`}${spirit.heavy ? ' 重疲労' : spirit.exhausted ? ' 疲労中' : ''}`}
@@ -145,70 +147,85 @@ export function SpiritCard({
           if (e.key === ' ') onToggleExhaust()
         }}
       >
-        <div className="card-top">
+        <div className="card-head">
+          {!!spirit.cost && <span className="card-cost">{spirit.cost}</span>}
           <span className="card-name">{spirit.name}</span>
-          {showLv && ev.lv > 0 && <span className="card-lv">Lv{ev.lv}</span>}
+          {spirit.memo && <span className="memo-badge">📝</span>}
         </div>
+        <div className="card-art">
+          <span className="card-watermark" aria-hidden>
+            {nexus ? '◇' : '⚔'}
+          </span>
+          {showCores && (
+            <div className="card-cores">
+              <CoreDots
+                count={spirit.cores}
+                soul={!!spirit.soul}
+                size="sm"
+                max={6}
+                drag={{ side, loc: `card:${spirit.id}` }}
+                onTap={footTap}
+              />
+            </div>
+          )}
+          {(notes.length > 0 || triggers > 0) && (
+            <div className="card-effects">
+              {notes.map(({ effect, active }) => (
+                <span key={effect.id} className={`eff-chip ${active ? 'on' : ''}`}>
+                  {effect.kind === 'note' ? effect.text : ''}
+                </span>
+              ))}
+              {triggers > 0 && <span className="eff-chip trig">🔔{triggers > 1 ? triggers : ''}</span>}
+            </div>
+          )}
+        </div>
+        {lvRows.length > 0 && (
+          <ol className="card-lvs" aria-label="Lv">
+            {lvRows.map((r) => (
+              <li key={r.lv} className={r.lv === ev.lv ? 'on' : ''}>
+                <span className="lv-n">Lv{r.lv}</span>
+                <span className="lv-c">●{r.cost}</span>
+                {!nexus && <span className="lv-bp">{r.bp ?? ''}</span>}
+              </li>
+            ))}
+          </ol>
+        )}
         {nexus ? (
           <div className="card-kind">ネクサス</div>
         ) : (
-          <>
-            <div className="card-bp-label">BP</div>
-            <div key={bp} className="card-bp pop">
+          <div className="card-bpbar">
+            <span className="card-bp-label">BP</span>
+            <b key={bp} className="card-bp pop">
               {bp}
-            </div>
-            {diff !== 0 && (
-              <div className={`card-diff ${tone}`}>
-                {ev.base} {fmtSigned(diff)}
-              </div>
-            )}
-          </>
-        )}
-        <ul className="card-mods">
-          {spirit.mods.map((m) => (
-            <li key={m.id} className={m.value >= 0 ? 'up' : 'down'}>
-              <b>{fmtSigned(m.value)}</b> {EXPIRY_ICON[m.expiry]}
-            </li>
-          ))}
-          {ev.aura.map((a, i) => (
-            <li key={`a${i}`} className={a.value >= 0 ? 'up' : 'down'}>
-              <b>{fmtSigned(a.value)}</b> ◆
-            </li>
-          ))}
-        </ul>
-        {(notes.length > 0 || triggers > 0) && (
-          <div className="card-effects">
-            {notes.map(({ effect, active }) => (
-              <span key={effect.id} className={`eff-chip ${active ? 'on' : ''}`}>
-                {effect.kind === 'note' ? effect.text : ''}
-              </span>
-            ))}
-            {triggers > 0 && <span className="eff-chip trig">🔔{triggers > 1 ? triggers : ''}</span>}
+            </b>
+            {diff !== 0 && <span className={`card-diff ${tone}`}>{fmtSigned(diff)}</span>}
           </div>
         )}
-        <div className="card-foot">
-          {showCores && (
-            <CoreDots
-              count={spirit.cores}
-              soul={!!spirit.soul}
-              size="sm"
-              max={6}
-              drag={{ side, loc: `card:${spirit.id}` }}
-              onTap={footTap}
-            />
-          )}
-          {showCores && spirit.cores === 0 && !nexus && <span className="warn-text">コア0</span>}
-          {spirit.memo && <span className="memo-badge">📝</span>}
-        </div>
-        {gesture && showCores && !moveTarget && (
-          <>
-            <span className="tap-hint left" aria-hidden>
-              −●
-            </span>
-            <span className="tap-hint right" aria-hidden>
-              ＋●
-            </span>
-          </>
+        {(spirit.mods.length > 0 || ev.aura.length > 0) && (
+          <ul className="card-mods">
+            {spirit.mods.map((m) => (
+              <li key={m.id} className={m.value >= 0 ? 'up' : 'down'}>
+                <b>{fmtSigned(m.value)}</b>
+                {EXPIRY_ICON[m.expiry]}
+              </li>
+            ))}
+            {ev.aura.map((a, i) => (
+              <li key={`a${i}`} className={a.value >= 0 ? 'up' : 'down'}>
+                <b>{fmtSigned(a.value)}</b>◆
+              </li>
+            ))}
+          </ul>
+        )}
+        {!nexus && (spirit.symbols ?? 1) > 0 && (
+          <span className="card-symbol" title={`シンボル${spirit.symbols ?? 1}`}>
+            {'◆'.repeat(spirit.symbols ?? 1)}
+          </span>
+        )}
+        {depleting && (
+          <div className="card-deplete">
+            消滅待ち
+            <small>コアを戻せば残ります</small>
+          </div>
         )}
         {spirit.exhausted && <div className="card-ex">{spirit.heavy ? '重疲労' : '疲労'}</div>}
         {!nexus && bp <= 0 && <div className="card-zero">BP0以下</div>}

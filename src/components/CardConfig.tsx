@@ -13,6 +13,7 @@ import {
 } from '../game/cards'
 import type { Spirit } from '../game/model'
 import { newId } from '../store'
+import { ColorChips } from './ColorChips'
 
 const nums = (t: string) =>
   t
@@ -107,8 +108,12 @@ export function CardConfig({
         </div>
         <p className="muted small">
           {coreEnabled ? `いまは Lv${ev.lv}（コア ${spirit.cores} 個）。` : 'コア管理オフのときは Lv1 として扱います。'}
-          コアが Lv1 のコア数を下回ると自動で消滅します（戻るで取り消せます）。
+          コアが Lv1 のコア数を下回ったまま、コア移動以外の操作（フェイズを進める・BP変更など）をすると自動で消滅します。置き換え中に一時的に0になっても、その間にコアを戻せば残ります（戻るでも取り消せます）。
         </p>
+        <div className="row">
+          <span className="muted small">色</span>
+          <ColorChips value={spirit.color} onPick={(color) => onChange({ color: color ?? null })} />
+        </div>
         {!nexus && (
           <div className="row">
             <span className="muted small">シンボル</span>

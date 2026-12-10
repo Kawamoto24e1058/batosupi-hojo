@@ -2061,3 +2061,380 @@ body.drag-opp .mat.opp [data-drop] {
   font-size: 0.8rem;
   padding: 0 10px;
 }
+
+/* =========================================================
+   実物寄りの見た目：プレイマット／カード／コア
+   ========================================================= */
+
+/* --- プレイマット：布っぽい質感と印刷されたゾーン枠 --- */
+.mat {
+  background:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.018) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.08) 0 2px, transparent 2px 5px),
+    radial-gradient(ellipse at 50% 35%, #24324a 0%, #172033 55%, #0e1420 100%);
+  border: 3px solid #2b3447;
+  box-shadow:
+    inset 0 0 0 2px #0a0e16,
+    inset 0 0 40px rgb(0 0 0 / 0.55),
+    0 6px 18px rgb(0 0 0 / 0.45);
+}
+.zone {
+  background: rgb(0 0 0 / 0.16);
+  border: 2px solid rgb(190 205 235 / 0.22);
+  box-shadow: inset 0 0 0 3px rgb(0 0 0 / 0.12);
+}
+.zone.field {
+  border-style: solid;
+  background:
+    linear-gradient(rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.03)),
+    rgb(0 0 0 / 0.12);
+}
+.zone.life {
+  border-color: rgb(255 122 138 / 0.4);
+}
+.zone.reserve {
+  border-color: rgb(255 210 90 / 0.35);
+}
+.zone.trash {
+  border-color: rgb(160 170 190 / 0.3);
+  border-style: dashed;
+}
+.zone-label {
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+/* --- コア：立体的な宝石（つまんで動かせる物体） --- */
+.dot {
+  position: relative;
+  background:
+    radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.95) 0 9%, transparent 22%),
+    radial-gradient(circle at 50% 55%, #ffe58a 0%, var(--core) 45%, #c08a0c 78%, #6b4a00 100%);
+  box-shadow:
+    inset 0 -2px 3px rgb(0 0 0 / 0.35),
+    inset 0 2px 2px rgb(255 255 255 / 0.35),
+    0 2px 0 #6b4a00,
+    0 4px 6px rgb(0 0 0 / 0.55);
+  animation: core-in 0.28s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.zone.life .dot {
+  background:
+    radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.95) 0 9%, transparent 22%),
+    radial-gradient(circle at 50% 55%, #ffc2cb 0%, var(--life) 45%, #b02a40 78%, #5a0f1c 100%);
+  box-shadow:
+    inset 0 -2px 3px rgb(0 0 0 / 0.35),
+    inset 0 2px 2px rgb(255 255 255 / 0.35),
+    0 2px 0 #5a0f1c,
+    0 4px 6px rgb(0 0 0 / 0.55);
+}
+.zone.trash .dot {
+  filter: saturate(0.35) brightness(0.8);
+}
+.dot.soul {
+  background:
+    radial-gradient(circle at 32% 28%, #fff 0 10%, transparent 24%),
+    radial-gradient(circle at 50% 55%, #f3e9ff 0%, #b48cff 45%, #6a3fd6 78%, #2d1670 100%);
+  box-shadow:
+    inset 0 -2px 3px rgb(0 0 0 / 0.35),
+    0 0 0 2px #fff,
+    0 3px 0 #2d1670,
+    0 0 12px 3px rgb(170 130 255 / 0.85);
+}
+.dot.empty {
+  animation: none;
+}
+.dots .dot[data-core-src] {
+  cursor: grab;
+}
+.dots .dot[data-core-src]:active {
+  transform: scale(1.15) translateY(-2px);
+}
+@keyframes core-in {
+  from {
+    transform: scale(0.2) translateY(-8px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot {
+    animation: none;
+  }
+}
+
+/* --- カード：実物のレイアウト（コスト／名前／絵柄＝コア置き場／Lv表／BP） --- */
+.mat {
+  --cw: 112px;
+  --ch: 160px;
+}
+@media (max-width: 700px) {
+  .mat {
+    --cw: 108px;
+    --ch: 154px;
+  }
+}
+.card {
+  --frame: #8a93ad;
+  --art1: #39445e;
+  --art2: #1c2232;
+  padding: 3px;
+  gap: 2px;
+  align-items: stretch;
+  border: 2px solid var(--frame);
+  border-radius: 8px;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--frame) 55%, #111) 0%, #161a24 100%);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.15) inset,
+    0 4px 10px rgb(0 0 0 / 0.55);
+}
+.card.c-red { --frame: #e0484f; --art1: #7a2228; --art2: #2a0d10; }
+.card.c-purple { --frame: #a15be0; --art1: #4f2a78; --art2: #1d1030; }
+.card.c-green { --frame: #3dbb5c; --art1: #1f5e33; --art2: #0c2414; }
+.card.c-white { --frame: #e8ecf5; --art1: #7d8699; --art2: #2b303c; }
+.card.c-yellow { --frame: #f2c531; --art1: #7a6216; --art2: #2b2208; }
+.card.c-blue { --frame: #3c8ff0; --art1: #1d4678; --art2: #0b1a2e; }
+.card.nexus {
+  border-radius: 8px 8px 20px 20px;
+}
+.card.nexus:not([class*='c-']) {
+  --frame: #8b72c9;
+  --art1: #43356a;
+  --art2: #1c1630;
+}
+.card.up {
+  box-shadow:
+    0 0 0 2px var(--up),
+    0 4px 10px rgb(0 0 0 / 0.55);
+}
+.card.down {
+  box-shadow:
+    0 0 0 2px var(--down),
+    0 4px 10px rgb(0 0 0 / 0.55);
+}
+.card.up,
+.card.down {
+  border-color: var(--frame);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 1px 2px;
+  border-radius: 5px;
+  background: rgb(0 0 0 / 0.45);
+}
+.card-cost {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: #111;
+  background: radial-gradient(circle at 35% 30%, #fff, var(--frame) 70%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6);
+}
+.card-head .card-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  font-size: 0.7rem;
+}
+.memo-badge {
+  font-size: 0.6rem;
+}
+
+.card-art {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 34px;
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgb(255 255 255 / 0.12), transparent 60%),
+    linear-gradient(160deg, var(--art1), var(--art2));
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.5), inset 0 -10px 16px rgb(0 0 0 / 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 2px;
+  gap: 2px;
+  overflow: hidden;
+}
+.card-watermark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 2.2rem;
+  color: rgb(255 255 255 / 0.07);
+  pointer-events: none;
+}
+.card-cores {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  z-index: 1;
+  padding: 2px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.28);
+}
+.card-cores .dots.sm .dot {
+  width: 15px;
+  height: 15px;
+}
+.card-cores .dots.sm .dot.soul {
+  width: 16px;
+  height: 16px;
+}
+.card-art .card-effects {
+  position: relative;
+  z-index: 1;
+}
+
+.card-lvs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 0.56rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.card-lvs li {
+  display: grid;
+  grid-template-columns: 2.6em 2.2em 1fr;
+  align-items: center;
+  padding: 0 3px;
+  border-radius: 3px;
+  color: rgb(255 255 255 / 0.45);
+  background: rgb(0 0 0 / 0.3);
+}
+.card-lvs li.on {
+  color: #111;
+  font-weight: 900;
+  background: var(--frame);
+}
+.card-lvs .lv-c {
+  color: inherit;
+}
+.card-lvs .lv-bp {
+  text-align: right;
+}
+
+.card-bpbar {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.55);
+}
+.card-bpbar .card-bp-label {
+  margin: 0;
+}
+.card-bpbar .card-bp {
+  font-size: 1.35rem;
+}
+.board.display .card-bpbar .card-bp {
+  font-size: 1.5rem;
+}
+.card.nexus .card-kind {
+  margin: 0;
+  text-align: center;
+  font-size: 0.62rem;
+  background: rgb(0 0 0 / 0.45);
+  border-radius: 4px;
+}
+.card-mods {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0;
+}
+.card-mods li {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 0.5);
+}
+.card-mods li.up {
+  color: var(--up);
+}
+.card-mods li.down {
+  color: var(--down);
+}
+.card-symbol {
+  position: absolute;
+  right: 5px;
+  bottom: 30px;
+  font-size: 0.7rem;
+  line-height: 1;
+  color: var(--frame);
+  text-shadow: 0 0 2px #000, 0 0 4px #000;
+  pointer-events: none;
+}
+.card-ex {
+  top: 24px;
+}
+
+/* --- 消滅待ち（コアの置き換え中に一時的に0になった） --- */
+.card.depleting {
+  outline: 2px dashed var(--down);
+  outline-offset: -2px;
+}
+.card-deplete {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 40%;
+  padding: 3px 2px;
+  border-radius: 5px;
+  background: rgb(160 20 40 / 0.88);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-align: center;
+  line-height: 1.2;
+  pointer-events: none;
+  animation: deplete-blink 1.2s ease-in-out infinite;
+}
+.card-deplete small {
+  display: block;
+  font-size: 0.55rem;
+  font-weight: 700;
+}
+@keyframes deplete-blink {
+  50% {
+    opacity: 0.65;
+  }
+}
+.color-chip {
+  --frame: #888;
+  border-color: var(--frame);
+  border-width: 2px;
+  min-width: 44px;
+}
+.color-chip.c-red { --frame: #e0484f; }
+.color-chip.c-purple { --frame: #a15be0; }
+.color-chip.c-green { --frame: #3dbb5c; }
+.color-chip.c-white { --frame: #e8ecf5; }
+.color-chip.c-yellow { --frame: #f2c531; }
+.color-chip.c-blue { --frame: #3c8ff0; }
+.color-chip.on {
+  background: var(--frame);
+  color: #111;
+  font-weight: 900;
+}

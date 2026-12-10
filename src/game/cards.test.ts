@@ -14,19 +14,22 @@ const add = (id: string, cores = 1, extra: Partial<Extract<GameEvent, { type: 'a
 
 describe('自動消滅', () => {
   it('コアを減らして Lv1 コストを下回ると消滅し、コアはリザーブへ', () => {
-    const { state, log } = replay(DEFAULT_SETUP, [add('a', 1), { type: 'spiritCore', side: 'me', id: 'a', delta: -1 }])
+    const mid = replay(DEFAULT_SETUP, [add('a', 1), { type: 'spiritCore', side: 'me', id: 'a', delta: -1 }])
+    // コアの移動中は消滅待ち（まだ場に残る）
+    expect(mid.state.players.me.spirits).toHaveLength(1)
+    const { state, log } = replay(DEFAULT_SETUP, [add('a', 1), { type: 'spiritCore', side: 'me', id: 'a', delta: -1 }, { type: 'nextStep' }])
     expect(state.players.me.spirits).toHaveLength(0)
     expect(state.players.me.reserve).toBe(4)
     expect(log.at(-1)!.notes.join()).toContain('消滅')
   })
 
   it('コア移動で移動元が消滅する', () => {
-    const { state } = replay(DEFAULT_SETUP, [add('a', 1), add('b', 1), { type: 'moveCore', side: 'me', from: 'a', to: 'b' }])
+    const { state } = replay(DEFAULT_SETUP, [add('a', 1), add('b', 1), { type: 'moveCore', side: 'me', from: 'a', to: 'b' }, { type: 'nextStep' }])
     expect(state.players.me.spirits.map((s) => [s.id, s.cores])).toEqual([['b', 2]])
   })
 
   it('Lv1コスト2のスピリットは1個で消滅。自動消滅オフなら残る', () => {
-    const a = replay(DEFAULT_SETUP, [add('a', 2, { card: { lvCosts: [2, 4] } }), { type: 'spiritCore', side: 'me', id: 'a', delta: -1 }])
+    const a = replay(DEFAULT_SETUP, [add('a', 2, { card: { lvCosts: [2, 4] } }), { type: 'spiritCore', side: 'me', id: 'a', delta: -1 }, { type: 'nextStep' }])
     expect(a.state.players.me.spirits).toHaveLength(0)
     const b = replay(DEFAULT_SETUP, [
       add('a', 2, { card: { lvCosts: [2, 4], noDeplete: true } }),
@@ -38,6 +41,17 @@ describe('自動消滅', () => {
   it('ネクサスはコア0でも残る', () => {
     const { state } = replay(DEFAULT_SETUP, [add('n', 1, { card: { kind: 'nexus' } }), { type: 'spiritCore', side: 'me', id: 'n', delta: -1 }])
     expect(state.players.me.spirits).toHaveLength(1)
+  })
+
+  it('置き換え中に一時的に0個になっても、コアを戻せば消滅しない', () => {
+    const { state } = replay(DEFAULT_SETUP, [
+      add('a', 1),
+      { type: 'core', side: 'me', from: 'card:a', to: 'reserve', n: 1 },
+      { type: 'core', side: 'me', from: 'reserve', to: 'card:a', n: 1, soul: true },
+      { type: 'nextStep' },
+    ])
+    expect(state.players.me.spirits).toHaveLength(1)
+    expect(state.players.me.spirits[0].soul).toBe(true)
   })
 })
 

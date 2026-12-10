@@ -21,7 +21,7 @@ export interface QuickSummon {
 /** 名前付きで覚えるべき設定があるか（コストだけ・ネクサスだけなら名前は毎回振り直す） */
 const hasDef = (c?: CardDef) =>
   !!c &&
-  Object.entries(c).some(([k, v]) => k !== 'cost' && k !== 'kind' && v !== undefined && !(Array.isArray(v) && v.length === 0))
+  Object.entries(c).some(([k, v]) => k !== 'cost' && k !== 'kind' && k !== 'color' && v !== undefined && !(Array.isArray(v) && v.length === 0))
 
 export function quickLabel(spec: SummonSpec): { label: string; sub: string } {
   const nexus = spec.card?.kind === 'nexus'
@@ -29,6 +29,15 @@ export function quickLabel(spec: SummonSpec): { label: string; sub: string } {
     label: spec.name ?? (nexus ? 'ネクサス' : `BP${spec.baseBP}`),
     sub: [spec.cost > 0 ? `コスト${spec.cost}` : '', `●${spec.cores}`].filter(Boolean).join(' '),
   }
+}
+
+/** 名前なしでも引き継ぐもの（種類と色）だけ残す */
+function bareCard(c?: CardDef): CardDef | undefined {
+  if (!c) return undefined
+  const out: CardDef = {}
+  if (c.kind === 'nexus') out.kind = 'nexus'
+  if (c.color) out.color = c.color
+  return Object.keys(out).length ? out : undefined
 }
 
 /** この対戦で最近出したもの（同じ内容はまとめる） */
@@ -44,7 +53,7 @@ export function recentSummons(events: GameEvent[], side: Side, limit = 3): Quick
       baseBP: e.baseBP,
       cost: e.cost ?? 0,
       cores: e.cores,
-      card: named ? e.card : e.card?.kind === 'nexus' ? { kind: 'nexus' } : undefined,
+      card: named ? e.card : bareCard(e.card),
     }
     const key = JSON.stringify(spec)
     if (seen.has(key)) continue
