@@ -5,14 +5,12 @@ import { BPPicker } from './BPPicker'
 import { nameOf, turnPlayerOf, type Expiry, type GameEvent, type GameState, type Side, type Spirit } from '../game/model'
 import { newId } from '../store'
 import { ActionDock } from './ActionDock'
-import { STEP_LABEL, stepsForTurn } from '../game/rules'
+import { STEP_LABEL, stepsForTurn, type StepId } from '../game/rules'
 import { CoreDots } from './CoreDots'
 import { SpiritCard, type CardMode } from './SpiritCard'
 
-const NUM = ['❶', '❷', '❸', '❹', '❺', '❻', '❼', '❽']
-
-/** プレイシートの「ターンシークエンス」欄 */
-function Sequence({
+/** ターン表示とステップ操作（1行）。細かいステップ一覧は出さず、必要な区切りだけボタンにする */
+function TurnBar({
   game,
   side,
   controls,
@@ -25,38 +23,59 @@ function Sequence({
 }) {
   const tp = turnPlayerOf(game.setup, game.turn)
   const mine = tp === side
-  const all = stepsForTurn(game.setup.format, 2) // 全ステップ（先攻1ターン目に無いものは打ち消し線）
-  const now = stepsForTurn(game.setup.format, game.turn)
+  // 自分側のみ表示の端末では、相手のターンもこの欄から進める
+  const show = mine || controls
+  const steps = stepsForTurn(game.setup.format, game.turn)
+  const hasAttack = steps.includes('attack')
+  const step = game.step
+  const beforeMain = steps.indexOf(step) < steps.indexOf('main')
+  const next = (until?: StepId) => dispatch({ type: 'nextStep', until })
+  const endTurn = (
+    <button className="btn primary" onClick={() => next('main')}>
+      ターン終了 ▶
+    </button>
+  )
   return (
-    <div className={`zone seq ${mine ? 'mine' : ''}`}>
-      <div className="zone-label">
-        {mine ? `ターン${game.turn}・${nameOf(game.setup, side)}のターン` : `${nameOf(game.setup, side)}：待機中`}
+    <div className={`zone seq turnbar ${mine ? 'mine' : ''} ${show ? 'show' : ''}`}>
+      <div className="turn-info">
+        {show ? (
+          <>
+            <b>ターン{game.turn}</b>
+            <span className={mine ? '' : 'opp-turn'}>{nameOf(game.setup, tp)}のターン</span>
+            <span className={`phase ${step === 'attack' ? 'attack' : ''}`}>{STEP_LABEL[step]}</span>
+          </>
+        ) : (
+          <span className="muted">{nameOf(game.setup, side)}：待機中</span>
+        )}
       </div>
-      <ol className="seq-list">
-        {all.map((s, i) => {
-          const skipped = !now.includes(s)
-          const current = mine && s === game.step
-          return (
-            <li key={s} className={`${current ? 'now' : ''} ${skipped ? 'skip' : ''}`} aria-current={current ? 'step' : undefined}>
-              <span className="seq-num">{NUM[i]}</span>
-              {STEP_LABEL[s]}
-            </li>
-          )
-        })}
-      </ol>
       {controls && (
-        <div className="seq-actions">
-          {game.step === 'attack' && (
-            <button className="btn sm" onClick={() => dispatch({ type: 'endBattle' })}>
-              バトル終了（「バトル中」の修整を消す）
+        <div className="turn-actions">
+          {beforeMain && (
+            <button className="btn primary" onClick={() => next('main')}>
+              メインへ ▶
             </button>
           )}
-          <button className="btn primary" onClick={() => dispatch({ type: 'nextStep' })}>
-            {game.step === 'end' ? '相手のターンへ ▶' : '次のステップへ ▶'}
-          </button>
-          <button className="btn sm ghost" onClick={() => dispatch({ type: 'nextStep', until: 'main' })}>
-            ⏭ メインまで進む
-          </button>
+          {step === 'main' && (
+            <>
+              {hasAttack && (
+                <button className="btn attack-btn" onClick={() => next('attack')}>
+                  ⚔ アタックへ
+                </button>
+              )}
+              {endTurn}
+            </>
+          )}
+          {step === 'attack' && (
+            <>
+              <button className="btn" onClick={() => dispatch({ type: 'endBattle' })} title="「バトル中」の修整を消す">
+                バトル終了
+              </button>
+              <button className="btn primary" onClick={() => next()}>
+                アタック終了 ▶
+              </button>
+            </>
+          )}
+          {(step === 'main2' || step === 'end') && endTurn}
         </div>
       )}
     </div>
@@ -105,10 +124,15 @@ export function Mat({
   onSelect: (id: string | null) => void
   onMoveStart: () => void
   onDetail: (id: string) => void
-  onAdd: () => void
+  /** nexus=true でネクサスの配置 */
+  onAdd: (nexus: boolean) => void
 }) {
   const selected = game.players[side].spirits.find((s) => s.id === selectedId)
   const player = game.players[side]
+  const spirits = player.spirits.filter((s) => s.kind !== 'nexus')
+  const nexuses = player.spirits.filter((s) => s.kind === 'nexus')
+  const quickNexus = quick.filter((q) => q.spec.card?.kind === 'nexus')
+  const quickSpirits = quick.filter((q) => q.spec.card?.kind !== 'nexus')
   const core = game.setup.coreEnabled
   const [picking, setPicking] = useState<{ id: string; sign: 1 | -1 } | null>(null)
   const pickSpirit = picking && player.spirits.find((s) => s.id === picking.id)
@@ -129,7 +153,7 @@ export function Mat({
   const gestureExpiry: Expiry = inAttack ? 'battle' : 'turnEnd'
   return (
     <section className={`mat ${side} ${flip ? 'flip' : ''} ${active ? 'active' : ''} ${core ? '' : 'nocore'}`}>
-      <Sequence game={game} side={side} controls={controls} dispatch={dispatch} />
+      <TurnBar game={game} side={side} controls={controls} dispatch={dispatch} />
 
       <div className="zone life">
         <div className="zone-label">ライフ</div>
@@ -163,8 +187,58 @@ export function Mat({
 
       <div className="zone field">
         <div className="zone-label">フィールド</div>
+        <div className="nexus-row">
+          <span className="nexus-label">ネクサス</span>
+          {nexuses.map((s) => (
+            <SpiritCard
+              key={s.id}
+              spirit={s}
+              ev={evals.get(cardKey(side, s.id))!}
+              showCores={core}
+              selected={s.id === selectedId}
+              moveTarget={moving && s.id !== selectedId}
+              flipped={flip}
+              mode={mode}
+              upLabel={upAction(s).label}
+              bpStep={1000}
+              bpPick={bpPick}
+              onBPPick={(sign) => {
+                onSelect(null)
+                setPicking({ id: s.id, sign })
+              }}
+              onDetail={() => onDetail(s.id)}
+              onSwipeUp={() => dispatch(upAction(s).ev)}
+              onSwipeDown={() => {
+                if (s.id === selectedId) onSelect(null)
+                dispatch({ type: 'removeSpirit', side, id: s.id })
+              }}
+              onCore={(delta) => dispatch({ type: 'spiritCore', side, id: s.id, delta })}
+              onBP={(value) => dispatch({ type: 'addMod', side, id: s.id, modId: newId(), value, expiry: gestureExpiry })}
+              onTap={() => {
+                setPicking(null)
+                if (moving && selected) {
+                  if (s.id !== selected.id) dispatch({ type: 'moveCore', side, from: selected.id, to: s.id })
+                  return
+                }
+                onSelect(s.id === selectedId ? null : s.id)
+              }}
+              onToggleExhaust={() =>
+                dispatch({ type: 'exhaust', side, id: s.id, state: s.exhausted ? 'ready' : 'exhausted' })
+              }
+            />
+          ))}
+          {quickNexus.map((q) => (
+            <button key={q.key} className="btn sm nexus-quick" onClick={() => onQuick(q.spec)} title="すぐ配置">
+              {q.label}
+              <small>{q.sub}</small>
+            </button>
+          ))}
+          <button className="btn sm ghost nexus-add" onClick={() => onAdd(true)} aria-label={`${nameOf(game.setup, side)}のネクサスを配置`}>
+            ＋ 配置
+          </button>
+        </div>
         <div className="field-cards">
-          {player.spirits.map((s) => (
+          {spirits.map((s) => (
             <SpiritCard
               key={s.id}
               spirit={s}
@@ -203,23 +277,23 @@ export function Mat({
             />
           ))}
           <div className="slot">
-            <button className="card add" onClick={onAdd} aria-label={`${nameOf(game.setup, side)}の召喚・配置`}>
+            <button className="card add" onClick={() => onAdd(false)} aria-label={`${nameOf(game.setup, side)}のスピリットを召喚`}>
               <span className="add-plus">＋</span>
-              <span>召喚・配置</span>
+              <span>召喚</span>
             </button>
           </div>
+          {quickSpirits.length > 0 && (
+            <div className="quick-summon">
+              <span>すぐ出す</span>
+              {quickSpirits.map((q) => (
+                <button key={q.key} className="btn" onClick={() => onQuick(q.spec)}>
+                  {q.label}
+                  <small>{q.sub}</small>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-        {quick.length > 0 && (
-          <div className="quick-summon">
-            <span>すぐ出す</span>
-            {quick.map((q) => (
-              <button key={q.key} className="btn" onClick={() => onQuick(q.spec)}>
-                {q.label}
-                <small>{q.sub}</small>
-              </button>
-            ))}
-          </div>
-        )}
         {pickSpirit ? (
           <BPPicker
             key={`${picking.id}${picking.sign}`}

@@ -171,7 +171,7 @@ export function SpiritCard({
         )}
         <div className="card-foot">
           {showCores && <CoreDots count={spirit.cores} size="sm" max={6} />}
-          {showCores && spirit.cores === 0 && <span className="warn-text">コア0</span>}
+          {showCores && spirit.cores === 0 && !nexus && <span className="warn-text">コア0</span>}
           {spirit.memo && <span className="memo-badge">📝</span>}
         </div>
         {gesture && showCores && !moveTarget && (

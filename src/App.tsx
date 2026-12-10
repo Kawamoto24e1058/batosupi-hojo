@@ -17,7 +17,7 @@ import { newId, useStore } from './store'
 
 type Panel =
   | { kind: 'spirit'; side: Side; id: string }
-  | { kind: 'add'; side: Side }
+  | { kind: 'add'; side: Side; nexus: boolean }
   | { kind: 'log' }
   | { kind: 'settings' }
   | { kind: 'room'; code?: string }
@@ -173,7 +173,7 @@ export default function App() {
       onSelect={(id) => select(side, id)}
       onMoveStart={() => setMoving(true)}
       onDetail={(id) => setPanel({ kind: 'spirit', side, id })}
-      onAdd={() => setPanel({ kind: 'add', side })}
+      onAdd={(nexus) => setPanel({ kind: 'add', side, nexus })}
     />
   )
 
@@ -250,7 +250,9 @@ export default function App() {
       )}
       {panel?.kind === 'add' && (
         <AddSpiritSheet
-          title={`${nameOf(game.setup, panel.side)}の召喚・配置`}
+          key={panel.nexus ? 'nexus' : 'spirit'}
+          nexus={panel.nexus}
+          title={`${nameOf(game.setup, panel.side)}の${panel.nexus ? 'ネクサスを配置' : 'スピリットを召喚'}`}
           myCards={prefs.myCards}
           onDeleteCard={(cid) => store.setPrefs({ myCards: prefs.myCards.filter((c) => c.id !== cid) })}
           coreEnabled={coreEnabled}

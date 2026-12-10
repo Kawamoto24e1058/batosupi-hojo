@@ -1728,3 +1728,184 @@ section.compact h3 {
     min-width: 48px;
   }
 }
+
+/* ---------- ターン表示（1行）と配置：フィールドを広く、ターンは下端の1行 ---------- */
+.mat,
+.board.display .mat {
+  grid-template-columns: 1fr minmax(120px, 170px);
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-areas:
+    'field life'
+    'field reserve'
+    'field trash'
+    'seq seq';
+}
+.mat.nocore,
+.board.display .mat.nocore {
+  grid-template-columns: 1fr minmax(120px, 170px);
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    'field life'
+    'field .'
+    'seq seq';
+}
+@media (max-width: 700px) {
+  .mat,
+  .board.display .mat {
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: 1fr auto auto;
+    grid-template-areas:
+      'field field field'
+      'life reserve trash'
+      'seq seq seq';
+  }
+  .mat.nocore,
+  .board.display .mat.nocore {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto auto;
+    grid-template-areas:
+      'field'
+      'life'
+      'seq';
+  }
+}
+.zone.turnbar {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 8px;
+  gap: 8px;
+}
+.turn-info {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.turn-info b {
+  font-size: 1rem;
+}
+.turn-info .phase {
+  font-weight: 800;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 0 6px;
+}
+.turn-info .phase.attack {
+  color: var(--down);
+  border-color: var(--down);
+}
+.turn-actions {
+  display: flex;
+  gap: 6px;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+.turn-actions .btn {
+  white-space: nowrap;
+}
+.turn-actions .btn.primary {
+  min-width: 140px;
+}
+.attack-btn.btn {
+  border-color: var(--down);
+  color: var(--down);
+  font-weight: 800;
+}
+@media (max-width: 700px) {
+  .turn-actions {
+    flex: 1 1 100%;
+  }
+  .turn-actions .btn {
+    flex: 1 1 0;
+  }
+}
+
+/* ネクサスはスピリットの奥（フィールドの上側）に小さく並べる */
+.nexus-row {
+  --cw: 74px;
+  --ch: 100px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  width: 100%;
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px dashed #3a4050;
+}
+.nexus-label {
+  font-size: 0.7rem;
+  color: #c9b8ff;
+  writing-mode: vertical-rl;
+  letter-spacing: 2px;
+}
+.nexus-row .card {
+  padding: 4px 3px 3px;
+}
+.nexus-row .card-name {
+  font-size: 0.65rem;
+}
+.nexus-row .card-kind {
+  margin: 0;
+  font-size: 0.6rem;
+}
+.nexus-row .tap-hint {
+  display: none;
+}
+.nexus-add.btn {
+  color: #c9b8ff;
+  border: 1px dashed #8b72c9;
+  min-height: 36px;
+}
+.zone.field > .zone-label + .nexus-row {
+  margin-top: 0;
+}
+
+.turn-info .opp-turn {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.mat > .zone.field {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  justify-content: flex-start;
+}
+.board:not(.single) .field-hint {
+  display: none;
+}
+.nexus-quick.btn {
+  flex-direction: column;
+  line-height: 1.1;
+  height: auto;
+  min-height: 36px;
+  padding: 2px 8px;
+  border-color: #8b72c9;
+}
+.nexus-quick small {
+  font-size: 0.6rem;
+  color: var(--muted);
+}
+
+.field-cards > .quick-summon {
+  margin-top: 0;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  max-width: 160px;
+}
+@media (max-width: 700px) {
+  .field-cards > .quick-summon {
+    flex-direction: row;
+    flex-wrap: wrap;
+    max-width: none;
+    width: 100%;
+    align-items: center;
+    justify-content: flex-start;
+  }
+}

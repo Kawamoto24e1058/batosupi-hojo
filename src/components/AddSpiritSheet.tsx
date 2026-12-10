@@ -33,6 +33,7 @@ function Chips({ values, value, max, onPick, label }: { values: number[]; value:
  */
 export function AddSpiritSheet({
   title,
+  nexus,
   coreEnabled,
   reserve,
   flip,
@@ -42,6 +43,7 @@ export function AddSpiritSheet({
   onClose,
 }: {
   title: string
+  nexus: boolean
   coreEnabled: boolean
   reserve: number
   flip: boolean
@@ -50,12 +52,12 @@ export function AddSpiritSheet({
   onDeleteCard: (id: string) => void
   onClose: () => void
 }) {
-  const [nexus, setNexus] = useState(false)
   const [name, setName] = useState('')
   const [bp, setBp] = useState('')
   const [cost, setCost] = useState(0)
-  const [cores, setCores] = useState(Math.min(1, reserve))
+  const [cores, setCores] = useState(nexus ? 0 : Math.min(1, reserve))
   const [manage, setManage] = useState(false)
+  const cards = myCards.filter((c) => (c.def.kind === 'nexus') === nexus)
 
   const add = (baseBP: number) => {
     onAdd({
@@ -70,7 +72,7 @@ export function AddSpiritSheet({
 
   return (
     <Sheet title={title} onClose={onClose} flip={flip}>
-      {myCards.length > 0 && (
+      {cards.length > 0 && (
         <section>
           <h3 className="row spread">
             マイカード（押すとすぐ出す）
@@ -79,7 +81,7 @@ export function AddSpiritSheet({
             </button>
           </h3>
           <div className="presets my-cards">
-            {myCards.map((c) => {
+            {cards.map((c) => {
               const spec: SummonSpec = { name: c.name, baseBP: c.baseBP, cost: c.def.cost ?? 0, cores: c.def.lvCosts?.[0] ?? (c.def.kind === 'nexus' ? 0 : 1), card: c.def }
               const q = quickLabel(spec)
               return (
@@ -146,20 +148,10 @@ export function AddSpiritSheet({
         </section>
       )}
 
-      <details className="setup-more">
-        <summary>名前・ネクサス</summary>
-        <div className="setup-more-body">
-          <div className="seg">
-            <button className={`btn seg-item ${!nexus ? 'on' : ''}`} onClick={() => (setNexus(false), setCores(Math.min(1, reserve - cost)))}>
-              スピリット
-            </button>
-            <button className={`btn seg-item ${nexus ? 'on' : ''}`} onClick={() => (setNexus(true), setCores(0))}>
-              ネクサス
-            </button>
-          </div>
-          <input className="input" placeholder="名前（省略可）" value={name} onChange={(e) => setName(e.target.value)} aria-label="名前" />
-        </div>
-      </details>
+      <section>
+        <h3>名前（省略可）</h3>
+        <input className="input" placeholder={nexus ? 'ネクサス' : '例 ○○ドラゴン'} value={name} onChange={(e) => setName(e.target.value)} aria-label="名前" />
+      </section>
       <p className="muted small">コストはリザーブからトラッシュへ、コアはリザーブからカードへ移します。次からはフィールドの「すぐ出す」から1タップで出せます。</p>
     </Sheet>
   )
