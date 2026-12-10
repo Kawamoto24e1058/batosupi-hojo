@@ -1,4 +1,5 @@
-import { currentBP, EXPIRY_LABEL, exStateOf, fmtSigned, turnPlayerOf, type Expiry, type GameEvent, type GameState, type Side, type Spirit } from '../game/model'
+import type { CardEval } from '../game/cards'
+import { EXPIRY_LABEL, exStateOf, fmtSigned, turnPlayerOf, type Expiry, type GameEvent, type GameState, type Side, type Spirit } from '../game/model'
 import { newId } from '../store'
 
 const QUICK = [-1000, 1000, 2000, 3000]
@@ -16,6 +17,7 @@ const EXPIRY_SHORT: Record<Expiry, string> = {
  */
 export function ActionDock({
   game,
+  ev,
   side,
   spirit,
   expiry,
@@ -27,6 +29,7 @@ export function ActionDock({
   onClose,
 }: {
   game: GameState
+  ev: CardEval
   side: Side
   spirit: Spirit
   expiry: Expiry
@@ -44,7 +47,7 @@ export function ActionDock({
   const ex = exStateOf(spirit)
   const tp = turnPlayerOf(game.setup, game.turn)
   const inAttack = game.step === 'attack'
-  const bp = currentBP(spirit)
+  const bp = ev.total
 
   // 状況に合わせて「アタック／ブロック／疲労／回復」を出し分ける
   let exLabel = '疲労させる'
@@ -80,7 +83,11 @@ export function ActionDock({
       <div className="dock-row">
         <div className="dock-title">
           <span className="dock-name">{spirit.name}</span>
-          <span className={`dock-bp ${bp > spirit.baseBP ? 'up' : bp < spirit.baseBP ? 'down' : ''}`}>BP {bp}</span>
+          {spirit.kind === 'nexus' ? (
+            <span className="dock-bp">ネクサス{ev.lv > 0 ? ` Lv${ev.lv}` : ''}</span>
+          ) : (
+            <span className={`dock-bp ${bp > ev.base ? 'up' : bp < ev.base ? 'down' : ''}`}>BP {bp}</span>
+          )}
         </div>
         <button className={`btn dock-ex ${ex !== 'ready' ? 'on' : ''}`} onClick={() => dispatch(exEvent)}>
           {exLabel}
@@ -110,7 +117,7 @@ export function ActionDock({
           ✕
         </button>
       </div>
-      <div className="dock-row">
+      {spirit.kind !== 'nexus' && <div className="dock-row">
         <button
           className="btn dock-expiry"
           onClick={() => setExpiry(EXPIRY_ORDER[(EXPIRY_ORDER.indexOf(expiry) + 1) % EXPIRY_ORDER.length])}
@@ -128,7 +135,7 @@ export function ActionDock({
             {fmtSigned(v)}
           </button>
         ))}
-      </div>
+      </div>}
       <div className="dock-row sub">
         {core && others && spirit.cores > 0 && (
           <button className="btn sm" onClick={onMoveStart}>
@@ -136,10 +143,10 @@ export function ActionDock({
           </button>
         )}
         <button className="btn sm danger" onClick={() => (dispatch({ type: 'removeSpirit', side, id }), onClose())}>
-          破壊・消滅
+          破壊
         </button>
         <button className="btn sm" onClick={onDetail}>
-          その他（メモ・重疲労・自由数値…）
+          詳細（Lv・効果・メモ…）
         </button>
       </div>
     </div>

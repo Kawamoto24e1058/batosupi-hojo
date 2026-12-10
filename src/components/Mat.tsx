@@ -1,8 +1,10 @@
-import { nameOf, turnPlayerOf, type Expiry, type GameEvent, type GameState, type Side } from '../game/model'
+import { cardKey, type CardEval } from '../game/cards'
+import { nameOf, turnPlayerOf, type Expiry, type GameEvent, type GameState, type Side, type Spirit } from '../game/model'
+import { newId } from '../store'
 import { ActionDock } from './ActionDock'
 import { STEP_LABEL, stepsForTurn } from '../game/rules'
 import { CoreDots } from './CoreDots'
-import { SpiritCard } from './SpiritCard'
+import { SpiritCard, type CardMode } from './SpiritCard'
 
 const NUM = ['❶', '❷', '❸', '❹', '❺', '❻', '❼', '❽']
 
@@ -61,6 +63,8 @@ function Sequence({
 /** 1人分のプレイシート（左：シークエンス・ライフ・リザーブ／中央：フィールド／右：トラッシュ） */
 export function Mat({
   game,
+  evals,
+  mode,
   side,
   flip,
   controls,
@@ -75,6 +79,8 @@ export function Mat({
   onAdd,
 }: {
   game: GameState
+  evals: Map<string, CardEval>
+  mode: CardMode
   side: Side
   flip: boolean
   controls: boolean
@@ -93,7 +99,21 @@ export function Mat({
   const selected = game.players[side].spirits.find((s) => s.id === selectedId)
   const player = game.players[side]
   const core = game.setup.coreEnabled
-  const active = turnPlayerOf(game.setup, game.turn) === side
+  const tp = turnPlayerOf(game.setup, game.turn)
+  const active = tp === side
+  const inAttack = game.step === 'attack'
+
+  /** 上スワイプ（疲労系）の内容：状況でアタック／ブロック／疲労／回復を出し分ける */
+  const upAction = (s: Spirit): { label: string; ev: GameEvent } => {
+    if (s.exhausted) return { label: '回復', ev: { type: 'exhaust', side, id: s.id, state: 'ready' } }
+    if (inAttack && s.kind !== 'nexus')
+      return active
+        ? { label: 'アタック', ev: { type: 'exhaust', side, id: s.id, state: 'exhausted', reason: 'attack' } }
+        : { label: 'ブロック', ev: { type: 'exhaust', side, id: s.id, state: 'exhausted', reason: 'block' } }
+    return { label: '疲労', ev: { type: 'exhaust', side, id: s.id, state: 'exhausted' } }
+  }
+  // ジェスチャーの BP 修整の期限：アタックステップ中は「バトル中」、それ以外は「ターン終了まで」（あとから戻る/進むバー横で変更可）
+  const gestureExpiry: Expiry = inAttack ? 'battle' : 'turnEnd'
   return (
     <section className={`mat ${side} ${flip ? 'flip' : ''} ${active ? 'active' : ''} ${core ? '' : 'nocore'}`}>
       <Sequence game={game} side={side} controls={controls} dispatch={dispatch} />
@@ -135,9 +155,22 @@ export function Mat({
             <SpiritCard
               key={s.id}
               spirit={s}
+              ev={evals.get(cardKey(side, s.id))!}
               showCores={core}
               selected={s.id === selectedId}
               moveTarget={moving && s.id !== selectedId}
+              flipped={flip}
+              mode={mode}
+              upLabel={upAction(s).label}
+              bpStep={1000}
+              onDetail={() => onDetail(s.id)}
+              onSwipeUp={() => dispatch(upAction(s).ev)}
+              onSwipeDown={() => {
+                if (s.id === selectedId) onSelect(null)
+                dispatch({ type: 'removeSpirit', side, id: s.id })
+              }}
+              onCore={(delta) => dispatch({ type: 'spiritCore', side, id: s.id, delta })}
+              onBP={(value) => dispatch({ type: 'addMod', side, id: s.id, modId: newId(), value, expiry: gestureExpiry })}
               onTap={() => {
                 if (moving && selected) {
                   if (s.id !== selected.id) dispatch({ type: 'moveCore', side, from: selected.id, to: s.id })
@@ -151,15 +184,16 @@ export function Mat({
             />
           ))}
           <div className="slot">
-            <button className="card add" onClick={onAdd} aria-label={`${nameOf(game.setup, side)}のスピリットを召喚`}>
+            <button className="card add" onClick={onAdd} aria-label={`${nameOf(game.setup, side)}の召喚・配置`}>
               <span className="add-plus">＋</span>
-              <span>召喚</span>
+              <span>召喚・配置</span>
             </button>
           </div>
         </div>
         {selected ? (
           <ActionDock
             game={game}
+            ev={evals.get(cardKey(side, selected.id))!}
             side={side}
             spirit={selected}
             expiry={expiry}
@@ -171,7 +205,11 @@ export function Mat({
             onClose={() => onSelect(null)}
           />
         ) : (
-          player.spirits.length > 0 && <p className="field-hint">タップ：選んで操作／長押し：疲労・回復</p>
+          player.spirits.length > 0 && <p className="field-hint">
+              {mode === 'gesture'
+                ? '↑疲労・回復／↓破壊／←→BP／左右タップ：コア／長押し：詳細'
+                : 'タップ：選んで操作／長押し：疲労・回復'}
+            </p>
         )}
       </div>
 

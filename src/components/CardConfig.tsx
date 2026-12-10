@@ -1,0 +1,273 @@
+import { useState } from 'react'
+import {
+  condLabel,
+  effectLabel,
+  TARGET_LABEL,
+  TRIGGER_LABEL,
+  type CardDef,
+  type CardEffect,
+  type CardEval,
+  type Cond,
+  type EffectTarget,
+  type TriggerOn,
+} from '../game/cards'
+import type { Spirit } from '../game/model'
+import { newId } from '../store'
+
+const nums = (t: string) =>
+  t
+    .split(/[,、\s/]+/)
+    .map((x) => Number(x.replace(/[^\d]/g, '')))
+    .filter((n) => Number.isFinite(n) && String(n) !== 'NaN')
+
+const COND_TYPES: Cond['t'][] = ['always', 'myLifeLe', 'oppLifeLe', 'myTurn', 'oppTurn', 'mySpiritsGe', 'exhausted', 'ready']
+const needsN = (t: Cond['t']) => t === 'myLifeLe' || t === 'oppLifeLe' || t === 'mySpiritsGe'
+
+/** Lv・種類・自分で登録する効果の設定 */
+export function CardConfig({
+  spirit,
+  ev,
+  coreEnabled,
+  onChange,
+  onSave,
+  saved,
+}: {
+  spirit: Spirit
+  ev: CardEval
+  coreEnabled: boolean
+  onChange: (def: CardDef) => void
+  onSave: () => void
+  saved: boolean
+}) {
+  const nexus = spirit.kind === 'nexus'
+  const [costs, setCosts] = useState((spirit.lvCosts ?? []).join(', '))
+  const [bps, setBps] = useState((spirit.lvBPs ?? []).join(', '))
+  const effects = spirit.effects ?? []
+
+  const commitLv = () => {
+    const c = nums(costs)
+    const b = nums(bps)
+    const same = (x: number[], y?: number[]) => x.length === (y?.length ?? 0) && x.every((v, i) => v === y?.[i])
+    if (!same(c, spirit.lvCosts) || !same(b, spirit.lvBPs)) onChange({ lvCosts: c, lvBPs: b })
+  }
+
+  return (
+    <>
+      <section>
+        <h3>種類・Lv</h3>
+        <div className="seg">
+          {(['spirit', 'nexus'] as const).map((k) => (
+            <button
+              key={k}
+              className={`btn seg-item ${(spirit.kind ?? 'spirit') === k ? 'on' : ''}`}
+              onClick={() => onChange({ kind: k })}
+            >
+              {k === 'spirit' ? 'スピリット' : 'ネクサス'}
+            </button>
+          ))}
+        </div>
+        <div className="form-grid">
+          <label>
+            各Lvのコア数
+            <input
+              className="input"
+              inputMode="numeric"
+              placeholder={nexus ? '例 0, 2' : '例 1, 3, 5'}
+              value={costs}
+              onChange={(e) => setCosts(e.target.value)}
+              onBlur={commitLv}
+            />
+          </label>
+          {!nexus && (
+            <label>
+              各LvのBP
+              <input
+                className="input"
+                inputMode="numeric"
+                placeholder="例 3000, 5000, 8000"
+                value={bps}
+                onChange={(e) => setBps(e.target.value)}
+                onBlur={commitLv}
+              />
+            </label>
+          )}
+        </div>
+        <p className="muted small">
+          {coreEnabled ? `いまは Lv${ev.lv}（コア ${spirit.cores} 個）。` : 'コア管理オフのときは Lv1 として扱います。'}
+          コアが Lv1 のコア数を下回ると自動で消滅します（戻るで取り消せます）。
+        </p>
+        {!nexus && (
+          <label className="check">
+            <input type="checkbox" checked={!!spirit.noDeplete} onChange={(e) => onChange({ noDeplete: e.target.checked })} />
+            このカードは自動で消滅させない
+          </label>
+        )}
+      </section>
+
+      <section>
+        <h3>効果（自分で登録）</h3>
+        <p className="muted small">
+          常に働く効果を「条件」と「結果」で登録すると、条件を満たしている間だけ自動で反映します。カードの文章は入れず、要点だけを書いてください。
+        </p>
+        {effects.length > 0 && (
+          <ul className="eff-list">
+            {effects.map((e) => {
+              const active = ev.effects.find((x) => x.effect.id === e.id)?.active
+              return (
+                <li key={e.id} className={active && e.kind !== 'trigger' ? 'on' : ''}>
+                  <span className="eff-state">{e.kind === 'trigger' ? '🔔' : active ? '有効' : '—'}</span>
+                  <span>{effectLabel(e)}</span>
+                  <button className="btn ghost sm" onClick={() => onChange({ effects: effects.filter((x) => x.id !== e.id) })}>
+                    削除
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        <EffectForm nexus={nexus} onAdd={(e) => onChange({ effects: [...effects, e] })} />
+      </section>
+
+      <section>
+        <button className="btn" onClick={onSave}>
+          {saved ? '✓ マイカードに保存しました' : 'この設定をマイカードに保存（次から召喚画面で選べます）'}
+        </button>
+      </section>
+    </>
+  )
+}
+
+function EffectForm({ nexus, onAdd }: { nexus: boolean; onAdd: (e: CardEffect) => void }) {
+  const [kind, setKind] = useState<CardEffect['kind']>('note')
+  const [condT, setCondT] = useState<Cond['t']>('always')
+  const [n, setN] = useState(2)
+  const [minLv, setMinLv] = useState(1)
+  const [target, setTarget] = useState<EffectTarget>(nexus ? 'mine' : 'self')
+  const [value, setValue] = useState('1000')
+  const [sign, setSign] = useState<1 | -1>(1)
+  const [text, setText] = useState('')
+  const [on, setOn] = useState<TriggerOn>('attack')
+
+  const cond = (needsN(condT) ? { t: condT, n } : { t: condT }) as Cond
+  const add = () => {
+    const id = newId()
+    if (kind === 'bp') {
+      const v = Number(value) * sign
+      if (!v) return
+      onAdd({ id, kind, minLv, cond, target, value: v })
+    } else if (kind === 'note') {
+      if (!text.trim()) return
+      onAdd({ id, kind, minLv, cond, text: text.trim() })
+    } else {
+      if (!text.trim()) return
+      onAdd({ id, kind, minLv, on, text: text.trim() })
+    }
+    setText('')
+  }
+
+  return (
+    <div className="eff-form">
+      <div className="seg">
+        {(
+          [
+            ['note', '表示（軽減+1 など）'],
+            ['bp', 'BP修整'],
+            ['trigger', 'お知らせ（〜時）'],
+          ] as const
+        ).map(([k, l]) => (
+          <button key={k} className={`btn seg-item ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      <div className="form-grid">
+        <label>
+          Lv
+          <select className="input" value={minLv} onChange={(e) => setMinLv(Number(e.target.value))}>
+            {[1, 2, 3, 4, 5].map((l) => (
+              <option key={l} value={l}>
+                {l === 1 ? 'すべてのLv' : `Lv${l}以上`}
+              </option>
+            ))}
+          </select>
+        </label>
+        {kind === 'trigger' ? (
+          <label>
+            タイミング
+            <select className="input" value={on} onChange={(e) => setOn(e.target.value as TriggerOn)}>
+              {(Object.keys(TRIGGER_LABEL) as TriggerOn[]).map((t) => (
+                <option key={t} value={t}>
+                  {TRIGGER_LABEL[t]}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label className="wide">
+            条件（この間だけ）
+            <span className="row tight">
+              <select className="input" value={condT} onChange={(e) => setCondT(e.target.value as Cond['t'])}>
+                {COND_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {condLabel((needsN(t) ? { t, n: 'N' } : { t }) as Cond)}
+                  </option>
+                ))}
+              </select>
+              {needsN(condT) && (
+                <select className="input num" value={n} onChange={(e) => setN(Number(e.target.value))} aria-label="N">
+                  {[0, 1, 2, 3, 4, 5].map((x) => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </span>
+          </label>
+        )}
+        {kind === 'bp' && (
+          <>
+            <label>
+              対象
+              <select className="input" value={target} onChange={(e) => setTarget(e.target.value as EffectTarget)}>
+                {(Object.keys(TARGET_LABEL) as EffectTarget[])
+                  .filter((t) => !(nexus && t === 'self'))
+                  .map((t) => (
+                    <option key={t} value={t}>
+                      {TARGET_LABEL[t]}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              BP
+              <span className="row tight">
+                <button className={`btn sm ${sign > 0 ? 'up' : 'down'}`} onClick={() => setSign(sign > 0 ? -1 : 1)}>
+                  {sign > 0 ? '＋' : '−'}
+                </button>
+                <input
+                  className="input num"
+                  inputMode="numeric"
+                  value={value}
+                  onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ''))}
+                />
+              </span>
+            </label>
+          </>
+        )}
+      </div>
+      {kind !== 'bp' && (
+        <input
+          className="input"
+          maxLength={40}
+          placeholder={kind === 'note' ? '例 軽減+1／シンボル+1／ブロックされない' : '例 1枚ドロー／BP3000以下を破壊'}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      )}
+      <button className="btn primary" onClick={add}>
+        効果を追加
+      </button>
+    </div>
+  )
+}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { nameOf, type Setup } from '../game/model'
-import type { LayoutMode } from '../store'
+import type { ControlMode, LayoutMode } from '../store'
 import { Disclaimer } from './Disclaimer'
 import { Sheet } from './Sheet'
 
@@ -15,6 +15,8 @@ export function SettingsSheet({
   setup,
   layout,
   onLayout,
+  controls,
+  onControls,
   onSetup,
   onNewMatch,
   onClose,
@@ -22,6 +24,8 @@ export function SettingsSheet({
   setup: Setup
   layout: LayoutMode
   onLayout: (l: LayoutMode) => void
+  controls: ControlMode
+  onControls: (c: ControlMode) => void
   onSetup: (p: Partial<Setup>) => void
   onNewMatch: () => void
   onClose: () => void
@@ -40,6 +44,24 @@ export function SettingsSheet({
         </div>
         <p className="muted small">
           上下共有は相手側を180度回転して表示します。自動は幅・高さが600px以上で上下共有になります。ルームでつないでいる端末は「連携」で選んだ役割が優先されます。
+        </p>
+      </section>
+      <section>
+        <h3>カードの操作</h3>
+        <div className="seg">
+          {(
+            [
+              ['gesture', 'スワイプ・タップで直接'],
+              ['dock', '選んでパネルで操作'],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} className={`btn seg-item ${controls === id ? 'on' : ''}`} onClick={() => onControls(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="muted small">
+          直接操作：↑疲労・回復／↓破壊／←→BP／左右タップでコア／長押しで詳細。パネル操作：タップで選んで下のボタンで操作、長押しで疲労。
         </p>
       </section>
       <section>

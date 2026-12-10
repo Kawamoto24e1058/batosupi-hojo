@@ -1,3 +1,4 @@
+import { baseBPOf, effectChangeNotes, shouldDeplete, triggerNotes, type CardDef, type TriggerOn } from './cards'
 import { INITIAL_LIFE, INITIAL_RESERVE, STEP_LABEL, stepsForTurn, type Format, type StepId } from './rules'
 
 export type Side = 'me' | 'opp'
@@ -21,7 +22,8 @@ export interface Mod {
   expiresAtTurn?: number
 }
 
-export interface Spirit {
+/** フィールドのカード（スピリット・ネクサス）。CardDef 部分は任意設定 */
+export interface Spirit extends CardDef {
   id: string
   name: string
   baseBP: number
@@ -72,8 +74,11 @@ export type GameEvent =
   | { type: 'life'; side: Side; delta: number }
   | { type: 'reserve'; side: Side; delta: number }
   | { type: 'trash'; side: Side; delta: number }
-  | { type: 'addSpirit'; side: Side; id: string; name: string; baseBP: number; cores: number }
-  | { type: 'removeSpirit'; side: Side; id: string; reason?: 'bounce' }
+  | { type: 'addSpirit'; side: Side; id: string; name: string; baseBP: number; cores: number; card?: CardDef }
+  /** reason なし＝破壊／bounce＝手札・デッキへ／deplete＝消滅（コア不足） */
+  | { type: 'removeSpirit'; side: Side; id: string; reason?: 'bounce' | 'deplete' }
+  | { type: 'configCard'; side: Side; id: string; def: CardDef }
+  | { type: 'setModExpiry'; side: Side; id: string; modId: string; expiry: Expiry }
   | { type: 'editSpirit'; side: Side; id: string; name?: string; baseBP?: number }
   | { type: 'addMod'; side: Side; id: string; modId: string; value: number; expiry: Expiry }
   | { type: 'removeMod'; side: Side; id: string; modId: string }
@@ -91,7 +96,33 @@ export const nameOf = (setup: Setup, side: Side) => setup.names?.[side] || SIDE_
 export const turnPlayerOf = (setup: Setup, turn: number): Side =>
   turn % 2 === 1 ? setup.firstPlayer : other(setup.firstPlayer)
 
-export const currentBP = (s: Spirit) => s.baseBP + s.mods.reduce((a, m) => a + m.value, 0)
+/** 修整込みの BP（他カードの効果は含まない。盤面全体は cards.ts の evaluate を使う） */
+export const currentBP = (s: Spirit, coreEnabled = true) => baseBPOf(s, coreEnabled) + s.mods.reduce((a, m) => a + m.value, 0)
+
+function expiryTurn(state: GameState, owner: Side, expiry: Expiry): number | undefined {
+  if (expiry === 'turnEnd') return state.turn
+  // 「次の相手ターン」はスピリットの持ち主から見た相手のターン
+  if (expiry === 'oppTurnEnd') return turnPlayerOf(state.setup, state.turn) === owner ? state.turn + 1 : state.turn + 2
+  return undefined
+}
+
+/** Lv1 コストを満たさなくなったスピリットを消滅させる（コアはリザーブへ） */
+function depleteIfNeeded(state: GameState, side: Side, id: string, notes: string[]): GameState {
+  const sp = state.players[side].spirits.find((x) => x.id === id)
+  if (!sp || !shouldDeplete(sp, state.setup.coreEnabled)) return state
+  notes.push(`「${sp.name}」はLv1コストを満たさないため消滅${sp.cores > 0 ? `（コア ${sp.cores} 個をリザーブへ）` : ''}`)
+  return mapPlayer(state, side, (p) => ({
+    ...p,
+    reserve: p.reserve + sp.cores,
+    spirits: p.spirits.filter((x) => x.id !== id),
+  }))
+}
+
+function triggers(state: GameState, side: Side, ids: string[] | 'all', on: TriggerOn, notes: string[]) {
+  for (const sp of state.players[side].spirits) {
+    if (ids === 'all' || ids.includes(sp.id)) notes.push(...triggerNotes(state, side, sp, on))
+  }
+}
 
 export function initialState(setup: Setup): GameState {
   const p = (): PlayerState => ({ life: setup.life, reserve: setup.coreEnabled ? setup.reserve : 0, trash: 0, spirits: [] })
@@ -139,6 +170,9 @@ function enterStep(state: GameState, notes: string[]): GameState {
   const tp = turnPlayerOf(state.setup, state.turn)
   const { coreEnabled } = state.setup
   switch (state.step) {
+    case 'start':
+      triggers(state, tp, 'all', 'start', notes)
+      return state
     case 'core':
       // 7-3-2 ボイドからコア1個をリザーブへ
       if (!coreEnabled) return state
@@ -162,6 +196,7 @@ function enterStep(state: GameState, notes: string[]): GameState {
       }))
     }
     case 'end': {
+      triggers(state, tp, 'all', 'end', notes)
       // 7-9-1-1 「このターン中」「ターン終了時まで」の効果が無効になる
       const turn = state.turn
       return dropMods(
@@ -229,9 +264,22 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
       return {
         state: mapPlayer(s, ev.side, (p) => {
           const cores = s.setup.coreEnabled ? Math.min(ev.cores, p.reserve) : 0
-          const sp: Spirit = { id: ev.id, name: ev.name, baseBP: ev.baseBP, cores, exhausted: false, heavy: false, memo: '', mods: [] }
+          const sp: Spirit = { ...ev.card, id: ev.id, name: ev.name, baseBP: ev.baseBP, cores, exhausted: false, heavy: false, memo: '', mods: [] }
+          notes.push(...triggerNotes(s, ev.side, sp, 'summon'))
           return { ...p, reserve: p.reserve - cores, spirits: [...p.spirits, sp] }
         }),
+        notes,
+      }
+    case 'configCard': {
+      const next = mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, ...ev.def }))
+      return { state: depleteIfNeeded(next, ev.side, ev.id, notes), notes }
+    }
+    case 'setModExpiry':
+      return {
+        state: mapSpirit(s, ev.side, ev.id, (sp) => ({
+          ...sp,
+          mods: sp.mods.map((m) => (m.id === ev.modId ? { ...m, expiry: ev.expiry, expiresAtTurn: expiryTurn(s, ev.side, ev.expiry) } : m)),
+        })),
         notes,
       }
     case 'removeSpirit':
@@ -240,6 +288,7 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
           const sp = p.spirits.find((x) => x.id === ev.id)
           if (!sp) return p
           // 破壊・消滅したスピリットのコアはリザーブへ（総合ルール 10-2 / マニュアル Battle Resolution）
+          if (!ev.reason) notes.push(...triggerNotes(s, ev.side, sp, 'destroy'))
           if (s.setup.coreEnabled && sp.cores > 0) notes.push(`コア ${sp.cores} 個をリザーブへ`)
           return { ...p, reserve: p.reserve + sp.cores, spirits: p.spirits.filter((x) => x.id !== ev.id) }
         }),
@@ -255,12 +304,7 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
         notes,
       }
     case 'addMod': {
-      const owner = ev.side
-      const tp = turnPlayerOf(s.setup, s.turn)
-      let expiresAtTurn: number | undefined
-      if (ev.expiry === 'turnEnd') expiresAtTurn = s.turn
-      // 「次の相手ターン」はスピリットの持ち主から見た相手のターン
-      if (ev.expiry === 'oppTurnEnd') expiresAtTurn = tp === owner ? s.turn + 1 : s.turn + 2
+      const expiresAtTurn = expiryTurn(s, ev.side, ev.expiry)
       const mod: Mod = { id: ev.modId, value: ev.value, expiry: ev.expiry, expiresAtTurn }
       return { state: mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, mods: [...sp.mods, mod] })), notes }
     }
@@ -270,6 +314,7 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
         notes,
       }
     case 'exhaust':
+      if (ev.reason) triggers(s, ev.side, [ev.id], ev.reason, notes)
       return {
         state: mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, exhausted: ev.state !== 'ready', heavy: ev.state === 'heavy' })),
         notes,
@@ -281,7 +326,9 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
       if (!s.setup.coreEnabled || !from || !to || from.cores === 0 || ev.from === ev.to) return { state: s, notes }
       let next = mapSpirit(s, ev.side, ev.from, (x) => ({ ...x, cores: x.cores - 1 }))
       next = mapSpirit(next, ev.side, ev.to, (x) => ({ ...x, cores: x.cores + 1 }))
-      if (from.cores === 1) notes.push(`「${from.name}」のコアが0個です（Lv1を維持できない場合は消滅）`)
+      next = depleteIfNeeded(next, ev.side, ev.from, notes)
+      if (next.players[ev.side].spirits.some((x) => x.id === ev.from && x.cores === 0))
+        notes.push(`「${from.name}」のコアが0個です`)
       return { state: next, notes }
     }
     default:
@@ -296,7 +343,8 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
       const d = ev.delta > 0 ? Math.min(ev.delta, p.reserve) : -Math.min(-ev.delta, sp.cores)
       let next = mapSpirit(s, ev.side, ev.id, (x) => ({ ...x, cores: x.cores + d }))
       next = mapPlayer(next, ev.side, (pp) => ({ ...pp, reserve: pp.reserve - d }))
-      if (sp.cores + d === 0) notes.push(`「${sp.name}」のコアが0個です（Lv1を維持できない場合は消滅）`)
+      if (d < 0) next = depleteIfNeeded(next, ev.side, ev.id, notes)
+      if (next.players[ev.side].spirits.some((x) => x.id === ev.id && x.cores === 0)) notes.push(`「${sp.name}」のコアが0個です`)
       return { state: next, notes }
     }
   }
@@ -341,7 +389,15 @@ export function describe(before: GameState, after: GameState, ev: GameEvent): st
     case 'removeSpirit':
       return ev.reason === 'bounce'
         ? `${who}「${spiritName(before, ev.side, ev.id)}」を手札・デッキへ`
-        : `${who}「${spiritName(before, ev.side, ev.id)}」を破壊・消滅`
+        : ev.reason === 'deplete'
+          ? `${who}「${spiritName(before, ev.side, ev.id)}」を消滅`
+          : `${who}「${spiritName(before, ev.side, ev.id)}」を破壊`
+    case 'configCard':
+      return `${who}「${spiritName(before, ev.side, ev.id)}」の設定（Lv・効果など）を変更`
+    case 'setModExpiry': {
+      const m = before.players[ev.side].spirits.find((x) => x.id === ev.id)?.mods.find((x) => x.id === ev.modId)
+      return `${who}「${spiritName(before, ev.side, ev.id)}」の修整 ${m ? fmtSigned(m.value) : ''} の期限→${EXPIRY_LABEL[ev.expiry]}`
+    }
     case 'editSpirit': {
       const parts: string[] = []
       if (ev.name !== undefined) parts.push(`名前→${ev.name}`)
@@ -380,6 +436,7 @@ export function replay(setup: Setup, events: GameEvent[]): { state: GameState; l
   const log: LogEntry[] = []
   events.forEach((ev, index) => {
     const { state: next, notes } = apply(state, ev)
+    notes.push(...effectChangeNotes(state, next, (side) => nameOf(setup, side)))
     log.push({
       index,
       turn: next.turn,

@@ -538,14 +538,86 @@ textarea.input {
 .toolbar {
   flex: 0 0 auto;
   display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 8px;
+}
+.toolbar-row {
+  display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 2px 8px;
   flex-wrap: wrap;
 }
-.board.shared .toolbar {
+.board:not(.single) .toolbar {
+  flex-direction: row;
+  align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
+}
+.board:not(.single) .history {
+  flex: 1 1 420px;
+  max-width: 760px;
+  order: -1;
+}
+
+/* ブラウザーのような戻る／進むバー */
+.history {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+.hist-btn {
+  flex: 0 0 auto;
+  min-width: 64px;
+  font-weight: 800;
+  font-size: 1rem;
+  gap: 4px;
+}
+.hist-label {
+  font-size: 0.8rem;
+  margin: 0 2px;
+}
+.hist-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 2px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.hist-main,
+.hist-note {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hist-main {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.hist-note {
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+.hist-note.trig {
+  color: var(--warn);
+  font-weight: 700;
+}
+.hist-expiry {
+  flex: 0 0 auto;
+  align-self: center;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-size: 0.72rem;
 }
 .tools {
   display: flex;
@@ -1238,4 +1310,304 @@ body {
   .board.display .card-bp {
     font-size: 2rem;
   }
+}
+
+
+/* ---------- ジェスチャー操作 ---------- */
+.card.gesture {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+}
+.card-top .card-name {
+  min-width: 0;
+}
+.card-lv {
+  flex: 0 0 auto;
+  font-size: 0.58rem;
+  font-weight: 800;
+  background: var(--accent);
+  color: #06121f;
+  border-radius: 4px;
+  padding: 0 3px;
+}
+.card.nexus {
+  background: linear-gradient(160deg, #3a2f4f, #201a2e);
+  border-color: #8b72c9;
+  border-radius: 9px 9px 22px 22px;
+}
+.card-kind {
+  font-size: 0.7rem;
+  color: #c9b8ff;
+  font-weight: 700;
+  margin: 4px 0;
+}
+.card-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  justify-content: center;
+  max-width: 100%;
+}
+.eff-chip {
+  font-size: 0.58rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 3px;
+  color: var(--muted);
+  opacity: 0.6;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eff-chip.on {
+  opacity: 1;
+  color: #1a1200;
+  background: var(--warn);
+  border-color: var(--warn);
+  font-weight: 800;
+}
+.eff-chip.trig {
+  opacity: 1;
+}
+.tap-hint {
+  position: absolute;
+  bottom: 3px;
+  font-size: 0.55rem;
+  color: var(--muted);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.tap-hint.left {
+  left: 4px;
+}
+.tap-hint.right {
+  right: 4px;
+}
+.card-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: pre-line;
+  font-weight: 900;
+  font-size: 1.05rem;
+  line-height: 1.25;
+  background: rgb(10 12 18 / 0.82);
+  pointer-events: none;
+  border-radius: 7px;
+}
+.ov-up {
+  color: var(--warn);
+}
+.ov-down {
+  color: #fff;
+  background: rgb(200 40 60 / 0.9);
+}
+.ov-hint {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.ov-bp.up {
+  color: var(--up);
+}
+.ov-bp.down {
+  color: var(--down);
+}
+
+/* ---------- 効果の設定 ---------- */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.row.tight {
+  gap: 4px;
+  margin: 0;
+}
+.row.spread {
+  justify-content: space-between;
+  align-items: center;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  margin-top: 6px;
+}
+.check input {
+  width: 20px;
+  height: 20px;
+}
+.eff-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.eff-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+.eff-list li span:nth-child(2) {
+  flex: 1;
+}
+.eff-list li.on {
+  border-color: var(--warn);
+}
+.eff-state {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--muted);
+  min-width: 2.5em;
+}
+.eff-list li.on .eff-state {
+  color: var(--warn);
+}
+.eff-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+.my-cards .my-card {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+}
+.my-cards .my-card .btn:first-child {
+  flex-direction: column;
+  line-height: 1.1;
+  height: auto;
+  padding: 6px 10px;
+}
+.my-cards small {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+/* ---------- 操作ガイド ---------- */
+.guide {
+  display: flex;
+  justify-content: center;
+  padding: 50px 0 40px;
+}
+.guide-card {
+  position: relative;
+  width: 140px;
+  height: 196px;
+  border: 2px solid #59607a;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #2c3346, #1b1f2b);
+}
+.guide-card::before,
+.guide-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed #59607a;
+}
+.guide-card::before {
+  left: 33.3%;
+}
+.guide-card::after {
+  left: 66.6%;
+}
+.g {
+  position: absolute;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+.g small {
+  display: block;
+  font-size: 0.6rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+.g-up {
+  top: -44px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--warn);
+}
+.g-down {
+  bottom: -26px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--down);
+}
+.g-left {
+  left: -62px;
+  top: 30%;
+  color: var(--down);
+}
+.g-right {
+  right: -62px;
+  top: 30%;
+  color: var(--up);
+}
+.g-tl,
+.g-tc,
+.g-tr {
+  top: 62%;
+  width: 33.3%;
+  font-size: 0.6rem;
+  white-space: normal;
+}
+.g-tl {
+  left: 0;
+}
+.g-tc {
+  left: 33.3%;
+}
+.g-tr {
+  left: 66.6%;
+}
+.guide-list {
+  font-size: 0.85rem;
+  line-height: 1.6;
+  padding-left: 1.2em;
+}
+
+.form-grid label.wide {
+  grid-column: 1 / -1;
+}
+.row.tight .input:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.row.tight .input.num {
+  flex: 0 0 76px;
+  width: 76px;
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { CardDef } from './game/cards'
 import { replay, type Expiry, type GameEvent, type Setup } from './game/model'
 import { RoomClient, randomCode, type ConnStatus } from './sync/client'
 import { applyOp, type Match, type Op } from './sync/ops'
@@ -8,9 +9,24 @@ export type LayoutMode = 'auto' | 'shared' | 'display' | 'single'
 /** この端末がどちらの席か。both は大画面で両方を表示する端末 */
 export type Seat = 'me' | 'opp' | 'both'
 
+/** この端末に保存する「マイカード」（自分で入力した名前・BP・Lv・効果） */
+export interface SavedCard {
+  id: string
+  name: string
+  baseBP: number
+  def: CardDef
+}
+
+/** gesture: スワイプ・左右タップで直接操作 / dock: タップで選んで下のパネルで操作 */
+export type ControlMode = 'gesture' | 'dock'
+
 export interface Prefs {
   lastExpiry: Expiry
   layout: LayoutMode
+  controls: ControlMode
+  myCards: SavedCard[]
+  /** 操作ガイドを見たか */
+  guideSeen: boolean
 }
 
 export interface RoomInfo {
@@ -28,7 +44,7 @@ interface Persisted {
 
 const KEY = 'bp-tracker:v2'
 const OLD_KEY = 'bp-tracker:v1'
-const DEFAULT_PREFS: Prefs = { lastExpiry: 'turnEnd', layout: 'auto' }
+const DEFAULT_PREFS: Prefs = { lastExpiry: 'turnEnd', layout: 'auto', controls: 'gesture', myCards: [], guideSeen: false }
 
 function load(): Persisted {
   try {

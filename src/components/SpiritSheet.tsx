@@ -1,6 +1,9 @@
 import { useState } from 'react'
+import type { CardDef, CardEval } from '../game/cards'
 import { EXPIRY_LABEL, exStateOf, fmtSigned, type Expiry, type GameEvent, type Side, type Spirit } from '../game/model'
 import { newId } from '../store'
+import { CardConfig } from './CardConfig'
+import { EXPIRY_ICON } from './expiry'
 import { BPBreakdown } from './SpiritCard'
 import { Sheet } from './Sheet'
 
@@ -10,24 +13,30 @@ const EXPIRIES: Expiry[] = ['battle', 'turnEnd', 'oppTurnEnd', 'permanent']
 export function SpiritSheet({
   side,
   spirit,
+  ev,
   coreEnabled,
   reserve,
   expiry,
   flip,
   dispatch,
   setExpiry,
+  onSave,
   onClose,
 }: {
   side: Side
   spirit: Spirit
+  ev: CardEval
   coreEnabled: boolean
   reserve: number
   expiry: Expiry
   flip: boolean
   dispatch: (e: GameEvent) => void
   setExpiry: (e: Expiry) => void
+  onSave: () => void
   onClose: () => void
 }) {
+  const [saved, setSaved] = useState(false)
+  const nexus = spirit.kind === 'nexus'
   const [custom, setCustom] = useState('')
   const [memo, setMemo] = useState(spirit.memo)
   const [name, setName] = useState(spirit.name)
@@ -60,9 +69,9 @@ export function SpiritSheet({
 
   return (
     <Sheet title={spirit.name} onClose={close} flip={flip}>
-      <BPBreakdown spirit={spirit} />
+      {!nexus && <BPBreakdown spirit={spirit} ev={ev} />}
 
-      <section>
+      {!nexus && <section>
         <h3>BP修整の期限</h3>
         <div className="seg four" role="radiogroup" aria-label="期限">
           {EXPIRIES.map((e) => (
@@ -99,7 +108,7 @@ export function SpiritSheet({
             −
           </button>
         </div>
-      </section>
+      </section>}
 
       {spirit.mods.length > 0 && (
         <section>
@@ -108,6 +117,21 @@ export function SpiritSheet({
             {spirit.mods.map((m) => (
               <li key={m.id}>
                 <span className={m.value >= 0 ? 'up' : 'down'}>{fmtSigned(m.value)}</span>
+                <button
+                  className="btn sm"
+                  title="タップで期限を変更"
+                  onClick={() =>
+                    dispatch({
+                      type: 'setModExpiry',
+                      side,
+                      id,
+                      modId: m.id,
+                      expiry: EXPIRIES[(EXPIRIES.indexOf(m.expiry) + 1) % EXPIRIES.length],
+                    })
+                  }
+                >
+                  {EXPIRY_ICON[m.expiry]}
+                </button>
                 <span className="muted">
                   {EXPIRY_LABEL[m.expiry]}
                   {m.expiresAtTurn ? `（ターン${m.expiresAtTurn}のエンドで消える）` : ''}
@@ -141,7 +165,7 @@ export function SpiritSheet({
               ＋
             </button>
           </div>
-          {spirit.cores === 0 && <p className="warn-text">コアが0個です。Lv1を維持できない場合は消滅します。</p>}
+          {spirit.cores === 0 && <p className="warn-text">コアが0個です。</p>}
         </section>
       )}
 
@@ -167,7 +191,16 @@ export function SpiritSheet({
               onClose()
             }}
           >
-            破壊・消滅
+            破壊
+          </button>
+          <button
+            className="btn danger"
+            onClick={() => {
+              dispatch({ type: 'removeSpirit', side, id, reason: 'deplete' })
+              onClose()
+            }}
+          >
+            消滅
           </button>
           <button
             className="btn"
@@ -181,8 +214,20 @@ export function SpiritSheet({
         </div>
       </section>
 
+      <CardConfig
+        spirit={spirit}
+        ev={ev}
+        coreEnabled={coreEnabled}
+        saved={saved}
+        onChange={(def: CardDef) => dispatch({ type: 'configCard', side, id, def })}
+        onSave={() => {
+          onSave()
+          setSaved(true)
+        }}
+      />
+
       <section>
-        <h3>効果メモ</h3>
+        <h3>メモ</h3>
         <textarea
           className="input"
           rows={3}
@@ -194,7 +239,7 @@ export function SpiritSheet({
       </section>
 
       <section>
-        <h3>名前・基本BP</h3>
+        <h3>{nexus ? '名前' : '名前・基本BP（Lv別BP未設定のとき）'}</h3>
         <div className="row">
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} onBlur={commitName} />
           <input

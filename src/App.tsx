@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AddSpiritSheet } from './components/AddSpiritSheet'
+import { GuideSheet } from './components/GuideSheet'
 import { LogSheet } from './components/LogSheet'
 import { Mat } from './components/Mat'
 import { RoomSheet } from './components/RoomSheet'
 import { SettingsSheet } from './components/SettingsSheet'
 import { SetupScreen } from './components/SetupScreen'
 import { SpiritSheet } from './components/SpiritSheet'
-import { Toolbar } from './components/Toolbar'
-import { nameOf, other, turnPlayerOf, type Side } from './game/model'
+import { Toolbar, type HistoryInfo } from './components/Toolbar'
+import { cardKey, evaluate } from './game/cards'
+import { nameOf, other, turnPlayerOf, type Expiry, type Side } from './game/model'
 import { useMediaQuery, useWakeLock } from './hooks'
 import { normalizeCode } from './sync/client'
 import { newId, useStore } from './store'
@@ -18,6 +20,7 @@ type Panel =
   | { kind: 'log' }
   | { kind: 'settings' }
   | { kind: 'room'; code?: string }
+  | { kind: 'guide' }
   | null
 
 type View = 'shared' | 'display' | 'single'
@@ -30,6 +33,8 @@ function roomFromUrl() {
 
 const URL_ROOM = roomFromUrl()
 
+const EXPIRY_CYCLE: Expiry[] = ['turnEnd', 'battle', 'oppTurnEnd', 'permanent']
+
 export default function App() {
   const store = useStore()
   const { game, match, prefs, room, dispatch } = store
@@ -39,6 +44,9 @@ export default function App() {
   const [moving, setMoving] = useState(false)
   const wide = useMediaQuery('(min-width: 600px) and (min-height: 600px)')
   useWakeLock(!!game)
+  const evals = useMemo(() => (game ? evaluate(game) : new Map()), [game])
+  // 初めて対戦画面を開いたら操作ガイドを出す
+  const showGuide = !!game && !prefs.guideSeen && prefs.controls === 'gesture' && !panel
 
   // 共有リンクのパラメーターは一度読んだら URL から消す
   useEffect(() => {
@@ -93,10 +101,36 @@ export default function App() {
   const { coreEnabled } = game.setup
   const flipFor = (side: Side) => view === 'shared' && side === 'opp'
 
+  // ---- 戻る／進むバー ----
+  const cursor = match.cursor
+  const lastEv = cursor > 0 ? match.events[cursor - 1] : undefined
+  const hist: HistoryInfo = {
+    last: cursor > 0 ? store.fullLog[cursor - 1] : undefined,
+    next: cursor < store.fullLog.length ? store.fullLog[cursor] : undefined,
+  }
+  if (lastEv && (lastEv.type === 'addMod' || lastEv.type === 'setModExpiry')) {
+    const mod = game.players[lastEv.side].spirits.find((x) => x.id === lastEv.id)?.mods.find((m) => m.id === lastEv.modId)
+    if (mod) {
+      hist.modExpiry = {
+        expiry: mod.expiry,
+        onCycle: () =>
+          dispatch({
+            type: 'setModExpiry',
+            side: lastEv.side,
+            id: lastEv.id,
+            modId: mod.id,
+            expiry: EXPIRY_CYCLE[(EXPIRY_CYCLE.indexOf(mod.expiry) + 1) % EXPIRY_CYCLE.length],
+          }),
+      }
+    }
+  }
+
   const mat = (side: Side) => (
     <Mat
       key={side}
       game={game}
+      evals={evals}
+      mode={prefs.controls}
       side={side}
       flip={flipFor(side)}
       // 自分側のみ表示では相手のターンも自分の画面で進める
@@ -119,6 +153,7 @@ export default function App() {
       otherSide={otherSide}
       canUndo={store.canUndo}
       canRedo={store.canRedo}
+      history={hist}
       inRoom={!!room}
       status={store.status}
       dispatch={dispatch}
@@ -126,6 +161,7 @@ export default function App() {
       onRedo={store.redo}
       onLog={() => setPanel({ kind: 'log' })}
       onRoom={() => setPanel({ kind: 'room' })}
+      onHelp={() => setPanel({ kind: 'guide' })}
       onSettings={() => setPanel({ kind: 'settings' })}
     />
   )
@@ -152,6 +188,26 @@ export default function App() {
           key={openSpirit.id}
           side={panel.side}
           spirit={openSpirit}
+          ev={evals.get(cardKey(panel.side, openSpirit.id))!}
+          onSave={() =>
+            store.setPrefs({
+              myCards: [
+                ...prefs.myCards.filter((c) => c.name !== openSpirit.name),
+                {
+                  id: newId(),
+                  name: openSpirit.name,
+                  baseBP: openSpirit.baseBP,
+                  def: {
+                    kind: openSpirit.kind,
+                    lvCosts: openSpirit.lvCosts,
+                    lvBPs: openSpirit.lvBPs,
+                    noDeplete: openSpirit.noDeplete,
+                    effects: openSpirit.effects,
+                  },
+                },
+              ],
+            })
+          }
           coreEnabled={coreEnabled}
           reserve={game.players[panel.side].reserve}
           expiry={prefs.lastExpiry}
@@ -163,16 +219,18 @@ export default function App() {
       )}
       {panel?.kind === 'add' && (
         <AddSpiritSheet
-          title={`${nameOf(game.setup, panel.side)}のスピリットを召喚`}
+          title={`${nameOf(game.setup, panel.side)}の召喚・配置`}
+          myCards={prefs.myCards}
+          onDeleteCard={(cid) => store.setPrefs({ myCards: prefs.myCards.filter((c) => c.id !== cid) })}
           defaultName={`スピリット${game.players[panel.side].spirits.length + 1}`}
           coreEnabled={coreEnabled}
           reserve={game.players[panel.side].reserve}
           flip={flipFor(panel.side)}
-          onAdd={(name, baseBP, cores) => {
+          onAdd={(name, baseBP, cores, card) => {
             const id = newId()
-            dispatch({ type: 'addSpirit', side: panel.side, id, name, baseBP, cores })
+            dispatch({ type: 'addSpirit', side: panel.side, id, name, baseBP, cores, card })
             // 召喚直後にそのまま修整やコア操作ができるよう選択しておく
-            select(panel.side, id)
+            if (prefs.controls === 'dock') select(panel.side, id)
           }}
           onClose={() => setPanel(null)}
         />
@@ -191,12 +249,22 @@ export default function App() {
           setup={game.setup}
           layout={prefs.layout}
           onLayout={(layout) => store.setPrefs({ layout })}
+          controls={prefs.controls}
+          onControls={(controls) => store.setPrefs({ controls })}
           onSetup={store.updateSetup}
           onNewMatch={() => {
             store.endMatch()
             setPanel(null)
           }}
           onClose={() => setPanel(null)}
+        />
+      )}
+      {(panel?.kind === 'guide' || showGuide) && (
+        <GuideSheet
+          onClose={() => {
+            store.setPrefs({ guideSeen: true })
+            setPanel(null)
+          }}
         />
       )}
       {roomPanel}
