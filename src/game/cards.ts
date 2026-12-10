@@ -37,6 +37,8 @@ export type CardEffect =
 /** カードに後から設定できる情報（召喚時に一緒に渡すこともできる） */
 export interface CardDef {
   kind?: CardKind
+  /** 召喚・配置コスト（すぐ出すボタン用のメモ。軽減前） */
+  cost?: number
   /** 各 Lv に必要なコア数（例 [1, 3, 5]） */
   lvCosts?: number[]
   /** 各 Lv の BP（例 [3000, 5000, 8000]）。指定時は基本BPのかわりに使う */

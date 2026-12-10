@@ -1,4 +1,7 @@
+import { useState } from 'react'
 import { cardKey, type CardEval } from '../game/cards'
+import type { QuickSummon, SummonSpec } from '../game/summon'
+import { BPPicker } from './BPPicker'
 import { nameOf, turnPlayerOf, type Expiry, type GameEvent, type GameState, type Side, type Spirit } from '../game/model'
 import { newId } from '../store'
 import { ActionDock } from './ActionDock'
@@ -27,7 +30,7 @@ function Sequence({
   return (
     <div className={`zone seq ${mine ? 'mine' : ''}`}>
       <div className="zone-label">
-        {mine ? `ターン${game.turn}・${nameOf(game.setup, side)}のターン` : `${nameOf(game.setup, tp)}のターン中`}
+        {mine ? `ターン${game.turn}・${nameOf(game.setup, side)}のターン` : `${nameOf(game.setup, side)}：待機中`}
       </div>
       <ol className="seq-list">
         {all.map((s, i) => {
@@ -65,6 +68,9 @@ export function Mat({
   game,
   evals,
   mode,
+  bpPick,
+  quick,
+  onQuick,
   side,
   flip,
   controls,
@@ -81,6 +87,11 @@ export function Mat({
   game: GameState
   evals: Map<string, CardEval>
   mode: CardMode
+  /** 左右スワイプで値を選ぶ */
+  bpPick: boolean
+  /** すぐ出すボタン */
+  quick: QuickSummon[]
+  onQuick: (spec: SummonSpec) => void
   side: Side
   flip: boolean
   controls: boolean
@@ -99,6 +110,8 @@ export function Mat({
   const selected = game.players[side].spirits.find((s) => s.id === selectedId)
   const player = game.players[side]
   const core = game.setup.coreEnabled
+  const [picking, setPicking] = useState<{ id: string; sign: 1 | -1 } | null>(null)
+  const pickSpirit = picking && player.spirits.find((s) => s.id === picking.id)
   const tp = turnPlayerOf(game.setup, game.turn)
   const active = tp === side
   const inAttack = game.step === 'attack'
@@ -163,6 +176,11 @@ export function Mat({
               mode={mode}
               upLabel={upAction(s).label}
               bpStep={1000}
+              bpPick={bpPick}
+              onBPPick={(sign) => {
+                onSelect(null)
+                setPicking({ id: s.id, sign })
+              }}
               onDetail={() => onDetail(s.id)}
               onSwipeUp={() => dispatch(upAction(s).ev)}
               onSwipeDown={() => {
@@ -172,6 +190,7 @@ export function Mat({
               onCore={(delta) => dispatch({ type: 'spiritCore', side, id: s.id, delta })}
               onBP={(value) => dispatch({ type: 'addMod', side, id: s.id, modId: newId(), value, expiry: gestureExpiry })}
               onTap={() => {
+                setPicking(null)
                 if (moving && selected) {
                   if (s.id !== selected.id) dispatch({ type: 'moveCore', side, from: selected.id, to: s.id })
                   return
@@ -190,7 +209,28 @@ export function Mat({
             </button>
           </div>
         </div>
-        {selected ? (
+        {quick.length > 0 && (
+          <div className="quick-summon">
+            <span>すぐ出す</span>
+            {quick.map((q) => (
+              <button key={q.key} className="btn" onClick={() => onQuick(q.spec)}>
+                {q.label}
+                <small>{q.sub}</small>
+              </button>
+            ))}
+          </div>
+        )}
+        {pickSpirit ? (
+          <BPPicker
+            key={`${picking.id}${picking.sign}`}
+            spirit={pickSpirit}
+            bp={evals.get(cardKey(side, pickSpirit.id))?.total ?? 0}
+            sign={picking.sign}
+            defaultExpiry={gestureExpiry}
+            onPick={(value, exp) => dispatch({ type: 'addMod', side, id: pickSpirit.id, modId: newId(), value, expiry: exp })}
+            onClose={() => setPicking(null)}
+          />
+        ) : selected ? (
           <ActionDock
             game={game}
             ev={evals.get(cardKey(side, selected.id))!}
@@ -207,7 +247,7 @@ export function Mat({
         ) : (
           player.spirits.length > 0 && <p className="field-hint">
               {mode === 'gesture'
-                ? '↑疲労・回復／↓破壊／←→BP／左右タップ：コア／長押し：詳細'
+                ? '↑疲労・回復／↓破壊／← BP− ／ BP＋ →／左右タップ：コア／長押し：詳細'
                 : 'タップ：選んで操作／長押し：疲労・回復'}
             </p>
         )}

@@ -1611,3 +1611,120 @@ body {
   flex: 0 0 76px;
   width: 76px;
 }
+
+/* ---------- スタート画面 ---------- */
+.setup-head {
+  text-align: center;
+  margin-bottom: 20px;
+}
+.setup-head p {
+  margin: 0;
+}
+.setup h2 {
+  font-size: 1.1rem;
+  margin: 0 0 2px;
+}
+.setup-start,
+.setup-link {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 14px;
+  text-align: center;
+}
+.start-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0 8px;
+}
+.start-btn.btn {
+  height: auto;
+  min-height: 84px;
+  font-size: 1rem;
+  flex-direction: column;
+  gap: 2px;
+}
+.start-btn b {
+  font-size: 1.3rem;
+}
+.setup-more {
+  margin: 0 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+}
+.setup-more summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.setup-more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+/* ---------- 召喚 ---------- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.btn.chip {
+  flex: 0 0 auto;
+  min-width: 44px;
+  padding: 0 8px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.btn.chip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #06121f;
+}
+section.compact h3 {
+  margin-bottom: 6px;
+}
+.quick-summon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.quick-summon > span {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.quick-summon .btn {
+  height: auto;
+  min-height: 40px;
+  padding: 3px 10px;
+  flex-direction: column;
+  line-height: 1.15;
+  gap: 0;
+  font-size: 0.85rem;
+}
+.quick-summon small {
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+.sign-btn.btn {
+  font-weight: 800;
+}
+.bp-picker .dock-row.sub .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 430px) {
+  .history:has(.hist-expiry) .hist-label {
+    display: none;
+  }
+  .history:has(.hist-expiry) .hist-btn {
+    min-width: 48px;
+  }
+}

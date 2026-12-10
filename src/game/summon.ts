@@ -1,0 +1,55 @@
+import type { CardDef } from './cards'
+import type { GameEvent, Side } from './model'
+
+/** 召喚・配置の内容（シートやすぐ出すボタンから） */
+export interface SummonSpec {
+  /** 省略時は「スピリットN」 */
+  name?: string
+  baseBP: number
+  cost: number
+  cores: number
+  card?: CardDef
+}
+
+export interface QuickSummon {
+  key: string
+  label: string
+  sub: string
+  spec: SummonSpec
+}
+
+/** 名前付きで覚えるべき設定があるか（コストだけ・ネクサスだけなら名前は毎回振り直す） */
+const hasDef = (c?: CardDef) =>
+  !!c &&
+  Object.entries(c).some(([k, v]) => k !== 'cost' && k !== 'kind' && v !== undefined && !(Array.isArray(v) && v.length === 0))
+
+export function quickLabel(spec: SummonSpec): { label: string; sub: string } {
+  const nexus = spec.card?.kind === 'nexus'
+  return {
+    label: spec.name ?? (nexus ? 'ネクサス' : `BP${spec.baseBP}`),
+    sub: [spec.cost > 0 ? `コスト${spec.cost}` : '', `●${spec.cores}`].filter(Boolean).join(' '),
+  }
+}
+
+/** この対戦で最近出したもの（同じ内容はまとめる） */
+export function recentSummons(events: GameEvent[], side: Side, limit = 3): QuickSummon[] {
+  const out: QuickSummon[] = []
+  const seen = new Set<string>()
+  for (let i = events.length - 1; i >= 0 && out.length < limit; i--) {
+    const e = events[i]
+    if (e.type !== 'addSpirit' || e.side !== side) continue
+    const named = hasDef(e.card)
+    const spec: SummonSpec = {
+      name: named ? e.name : undefined,
+      baseBP: e.baseBP,
+      cost: e.cost ?? 0,
+      cores: e.cores,
+      card: named ? e.card : e.card?.kind === 'nexus' ? { kind: 'nexus' } : undefined,
+    }
+    const key = JSON.stringify(spec)
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({ key, ...quickLabel(spec), spec })
+  }
+  return out
+}

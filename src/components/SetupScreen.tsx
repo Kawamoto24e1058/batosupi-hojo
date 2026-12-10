@@ -1,85 +1,81 @@
 import { useState } from 'react'
-import { DEFAULT_SETUP, type Setup } from '../game/model'
+import { DEFAULT_SETUP, type Setup, type Side } from '../game/model'
 import { Disclaimer } from './Disclaimer'
 
+/** スタート画面。先攻ボタンを押すだけで始められ、細かい設定は畳んでおく */
 export function SetupScreen({ onStart, onRoom }: { onStart: (s: Setup) => void; onRoom: () => void }) {
   const [s, setS] = useState<Setup>(DEFAULT_SETUP)
   const set = (p: Partial<Setup>) => setS((x) => ({ ...x, ...p }))
+  const me = s.names.me.trim() || '自分'
+  const opp = s.names.opp.trim() || '相手'
+  const start = (firstPlayer: Side) => onStart({ ...s, coreEnabled: true, firstPlayer, names: { me, opp } })
+
   return (
     <main className="setup">
-      <h1>BPトラッカー</h1>
-      <p className="muted">対面対戦のBP修整・期限・コアを管理する補助ツール</p>
+      <header className="setup-head">
+        <h1>BPトラッカー</h1>
+        <p className="muted">対面対戦の BP・コア・ターンを記録する補助ツール（非公式）</p>
+      </header>
 
-      <section>
-        <h3>プレイヤー名</h3>
-        <div className="row">
-          <input
-            className="input"
-            value={s.names.me}
-            onChange={(e) => set({ names: { ...s.names, me: e.target.value } })}
-            aria-label="プレイヤー1の名前"
-          />
-          <input
-            className="input"
-            value={s.names.opp}
-            onChange={(e) => set({ names: { ...s.names, opp: e.target.value } })}
-            aria-label="プレイヤー2の名前"
-          />
-        </div>
-      </section>
-
-      <section>
-        <h3>先攻</h3>
-        <div className="seg">
-          <button className={`btn seg-item ${s.firstPlayer === 'me' ? 'on' : ''}`} onClick={() => set({ firstPlayer: 'me' })}>
-            {s.names.me || '自分'}
+      <section className="setup-start">
+        <h2>どちらが先攻？</h2>
+        <p className="muted small">押すとすぐ対戦が始まります</p>
+        <div className="start-buttons">
+          <button className="btn primary start-btn" onClick={() => start('me')}>
+            <b>{me}</b>が先攻
           </button>
-          <button className={`btn seg-item ${s.firstPlayer === 'opp' ? 'on' : ''}`} onClick={() => set({ firstPlayer: 'opp' })}>
-            {s.names.opp || '相手'}
+          <button className="btn start-btn" onClick={() => start('opp')}>
+            <b>{opp}</b>が先攻
           </button>
         </div>
+        <p className="muted small">
+          {s.format === 'standard' ? 'スタンダード' : 'エターナル'}／ライフ {s.life}／リザーブ {s.reserve}（ソウルコア含む）
+        </p>
       </section>
 
-      <section>
-        <h3>コア管理</h3>
-        <div className="seg">
-          <button className={`btn seg-item ${s.coreEnabled ? 'on' : ''}`} onClick={() => set({ coreEnabled: true })}>
-            アプリで管理する
-          </button>
-          <button className={`btn seg-item ${!s.coreEnabled ? 'on' : ''}`} onClick={() => set({ coreEnabled: false })}>
-            実物のコアを使う
-          </button>
-        </div>
-      </section>
-
-      <section>
-        <h3>フォーマット</h3>
-        <div className="seg">
-          <button className={`btn seg-item ${s.format === 'standard' ? 'on' : ''}`} onClick={() => set({ format: 'standard' })}>
-            スタンダード
-          </button>
-          <button className={`btn seg-item ${s.format === 'eternal' ? 'on' : ''}`} onClick={() => set({ format: 'eternal' })}>
-            エターナル
-          </button>
-        </div>
-        <p className="muted small">エターナルは第2メインステップがありません。</p>
-      </section>
-
-      <section>
-        <h3>初期値</h3>
-        <div className="row">
+      <details className="setup-more">
+        <summary>名前・フォーマット・初期値を変える</summary>
+        <div className="setup-more-body">
           <label className="field-label">
-            ライフ
-            <input
-              className="input num"
-              inputMode="numeric"
-              value={s.life}
-              onChange={(e) => set({ life: Number(e.target.value.replace(/[^\d]/g, '')) || 0 })}
-            />
+            名前
+            <span className="row">
+              <input
+                className="input"
+                value={s.names.me}
+                onChange={(e) => set({ names: { ...s.names, me: e.target.value } })}
+                aria-label="プレイヤー1の名前"
+              />
+              <input
+                className="input"
+                value={s.names.opp}
+                onChange={(e) => set({ names: { ...s.names, opp: e.target.value } })}
+                aria-label="プレイヤー2の名前"
+              />
+            </span>
           </label>
-          {s.coreEnabled && (
+          <div className="field-label">
+            フォーマット
+            <div className="seg">
+              <button className={`btn seg-item ${s.format === 'standard' ? 'on' : ''}`} onClick={() => set({ format: 'standard' })}>
+                スタンダード
+              </button>
+              <button className={`btn seg-item ${s.format === 'eternal' ? 'on' : ''}`} onClick={() => set({ format: 'eternal' })}>
+                エターナル
+              </button>
+            </div>
+          </div>
+          <div className="row">
             <label className="field-label">
-              リザーブ（ソウルコア含む）
+              ライフ
+              <input
+                className="input num"
+                inputMode="numeric"
+                value={s.life}
+                onChange={(e) => set({ life: Number(e.target.value.replace(/[^\d]/g, '')) || 0 })}
+              />
+            </label>
+            <label className="field-label">
+              リザーブ
               <input
                 className="input num"
                 inputMode="numeric"
@@ -87,21 +83,17 @@ export function SetupScreen({ onStart, onRoom }: { onStart: (s: Setup) => void; 
                 onChange={(e) => set({ reserve: Number(e.target.value.replace(/[^\d]/g, '')) || 0 })}
               />
             </label>
-          )}
+          </div>
         </div>
-      </section>
+      </details>
 
-      <button
-        className="btn primary wide"
-        onClick={() =>
-          onStart({ ...s, names: { me: s.names.me.trim() || '自分', opp: s.names.opp.trim() || '相手' } })
-        }
-      >
-        対戦開始
-      </button>
-      <button className="btn wide" onClick={onRoom}>
-        ほかの端末とつなぐ・ルームに参加
-      </button>
+      <section className="setup-link">
+        <h2>スマホとPCをつなぐ</h2>
+        <p className="muted small">それぞれのスマホに自分の場、PC・タブレットに両方の場を表示できます</p>
+        <button className="btn wide" onClick={onRoom}>
+          ルームを作る・参加する
+        </button>
+      </section>
       <Disclaimer />
     </main>
   )

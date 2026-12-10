@@ -68,6 +68,19 @@ export function CardConfig({
         </div>
         <div className="form-grid">
           <label>
+            コスト（すぐ出す用）
+            <input
+              className="input num"
+              inputMode="numeric"
+              defaultValue={spirit.cost ?? ''}
+              placeholder="例 4"
+              onBlur={(e) => {
+                const v = e.target.value === '' ? undefined : Number(e.target.value.replace(/[^\d]/g, ''))
+                if (v !== spirit.cost) onChange({ cost: v })
+              }}
+            />
+          </label>
+          <label>
             各Lvのコア数
             <input
               className="input"

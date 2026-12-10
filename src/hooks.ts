@@ -86,6 +86,7 @@ export type GesturePreview =
   | { kind: 'up' }
   | { kind: 'down'; armed: boolean }
   | { kind: 'bp'; steps: number }
+  | { kind: 'bpPick'; sign: 1 | -1 }
   | null
 
 export interface CardGestureHandlers {
@@ -96,6 +97,8 @@ export interface CardGestureHandlers {
   onSwipeDown: () => void
   /** 左右スワイプ。steps × 1000 の BP 修整 */
   onBP: (steps: number) => void
+  /** 左右スワイプ（選ぶ方式）：向きだけ伝える */
+  onBPPick: (sign: 1 | -1) => void
 }
 
 const AXIS_LOCK = 14
@@ -108,7 +111,10 @@ const MAX_STEPS = 10
  * カードのジェスチャー判定。向きは画面基準で、180度回転した相手側のマットでは反転する。
  * ドラッグ中は preview を返し、指を離したときに確定する（途中で戻せば取り消し）。
  */
-export function useCardGesture(h: CardGestureHandlers, opts: { flipped: boolean; enabled: boolean; ms?: number }) {
+export function useCardGesture(
+  h: CardGestureHandlers,
+  opts: { flipped: boolean; enabled: boolean; bpPick?: boolean; ms?: number },
+) {
   const [preview, setPreview] = useState<GesturePreview>(null)
   const st = useRef<{
     x: number
@@ -137,6 +143,7 @@ export function useCardGesture(h: CardGestureHandlers, opts: { flipped: boolean;
       s.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
     }
     if (s.axis === 'x') {
+      if (opts.bpPick) return Math.abs(dx) >= 30 ? { kind: 'bpPick', sign: dx > 0 ? 1 : -1 } : null
       const steps = Math.max(-MAX_STEPS, Math.min(MAX_STEPS, Math.trunc(dx / BP_STEP_PX)))
       return steps === 0 ? null : { kind: 'bp', steps }
     }
@@ -189,6 +196,7 @@ export function useCardGesture(h: CardGestureHandlers, opts: { flipped: boolean;
         if (p.kind === 'up') h.onSwipeUp()
         else if (p.kind === 'down' && p.armed) h.onSwipeDown()
         else if (p.kind === 'bp') h.onBP(p.steps)
+        else if (p.kind === 'bpPick') h.onBPPick(p.sign)
       },
       onPointerCancel: end,
       onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault(),

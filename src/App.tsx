@@ -9,6 +9,7 @@ import { SetupScreen } from './components/SetupScreen'
 import { SpiritSheet } from './components/SpiritSheet'
 import { Toolbar, type HistoryInfo } from './components/Toolbar'
 import { cardKey, evaluate } from './game/cards'
+import { quickLabel, recentSummons, type QuickSummon, type SummonSpec } from './game/summon'
 import { nameOf, other, turnPlayerOf, type Expiry, type Side } from './game/model'
 import { useMediaQuery, useWakeLock } from './hooks'
 import { normalizeCode } from './sync/client'
@@ -43,6 +44,8 @@ export default function App() {
   const [sel, setSel] = useState<{ side: Side; id: string } | null>(null)
   const [moving, setMoving] = useState(false)
   const wide = useMediaQuery('(min-width: 600px) and (min-height: 600px)')
+  // 指で操作する画面（タブレット）だけ向かい合わせ表示にする。PC は両方を同じ向きで表示
+  const touch = useMediaQuery('(pointer: coarse)')
   useWakeLock(!!game)
   const evals = useMemo(() => (game ? evaluate(game) : new Map()), [game])
   // 初めて対戦画面を開いたら操作ガイドを出す
@@ -93,7 +96,7 @@ export default function App() {
   const seat = room?.seat
   let view: View
   if (seat === 'me' || seat === 'opp') view = 'single'
-  else if (prefs.layout === 'auto') view = wide ? (seat === 'both' ? 'display' : 'shared') : 'single'
+  else if (prefs.layout === 'auto') view = wide ? (seat !== 'both' && touch ? 'shared' : 'display') : 'single'
   else view = prefs.layout
   const own: Side = seat === 'opp' ? 'opp' : 'me'
 
@@ -125,12 +128,39 @@ export default function App() {
     }
   }
 
+  const summon = (side: Side, spec: SummonSpec) => {
+    const id = newId()
+    const name = spec.name ?? `スピリット${game.players[side].spirits.length + 1}`
+    dispatch({ type: 'addSpirit', side, id, name, baseBP: spec.baseBP, cores: spec.cores, cost: spec.cost, card: spec.card })
+    // 召喚直後にそのまま修整やコア操作ができるよう選択しておく（パネル操作のとき）
+    if (prefs.controls === 'dock') select(side, id)
+  }
+  const myQuick: QuickSummon[] = prefs.myCards.map((c) => {
+    const spec: SummonSpec = {
+      name: c.name,
+      baseBP: c.baseBP,
+      cost: c.def.cost ?? 0,
+      cores: c.def.lvCosts?.[0] ?? (c.def.kind === 'nexus' ? 0 : 1),
+      card: c.def,
+    }
+    return { key: `my${c.id}`, ...quickLabel(spec), spec }
+  })
+  const quickFor = (side: Side) => {
+    const recent = recentSummons(match.events.slice(0, match.cursor), side, 4).filter(
+      (r) => !myQuick.some((m) => m.label === r.label),
+    )
+    return [...recent, ...myQuick].slice(0, 6)
+  }
+
   const mat = (side: Side) => (
     <Mat
       key={side}
       game={game}
       evals={evals}
       mode={prefs.controls}
+      bpPick={prefs.bpInput === 'pick'}
+      quick={quickFor(side)}
+      onQuick={(spec) => summon(side, spec)}
       side={side}
       flip={flipFor(side)}
       // 自分側のみ表示では相手のターンも自分の画面で進める
@@ -199,6 +229,7 @@ export default function App() {
                   baseBP: openSpirit.baseBP,
                   def: {
                     kind: openSpirit.kind,
+                    cost: openSpirit.cost,
                     lvCosts: openSpirit.lvCosts,
                     lvBPs: openSpirit.lvBPs,
                     noDeplete: openSpirit.noDeplete,
@@ -222,16 +253,10 @@ export default function App() {
           title={`${nameOf(game.setup, panel.side)}の召喚・配置`}
           myCards={prefs.myCards}
           onDeleteCard={(cid) => store.setPrefs({ myCards: prefs.myCards.filter((c) => c.id !== cid) })}
-          defaultName={`スピリット${game.players[panel.side].spirits.length + 1}`}
           coreEnabled={coreEnabled}
           reserve={game.players[panel.side].reserve}
           flip={flipFor(panel.side)}
-          onAdd={(name, baseBP, cores, card) => {
-            const id = newId()
-            dispatch({ type: 'addSpirit', side: panel.side, id, name, baseBP, cores, card })
-            // 召喚直後にそのまま修整やコア操作ができるよう選択しておく
-            if (prefs.controls === 'dock') select(panel.side, id)
-          }}
+          onAdd={(spec) => summon(panel.side, spec)}
           onClose={() => setPanel(null)}
         />
       )}
@@ -251,6 +276,8 @@ export default function App() {
           onLayout={(layout) => store.setPrefs({ layout })}
           controls={prefs.controls}
           onControls={(controls) => store.setPrefs({ controls })}
+          bpInput={prefs.bpInput}
+          onBPInput={(bpInput) => store.setPrefs({ bpInput })}
           onSetup={store.updateSetup}
           onNewMatch={() => {
             store.endMatch()

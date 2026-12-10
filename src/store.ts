@@ -17,6 +17,9 @@ export interface SavedCard {
   def: CardDef
 }
 
+/** BP修整の入れ方。pick：スワイプした向きの値を選ぶ／length：スワイプの長さで決める */
+export type BPInput = 'pick' | 'length'
+
 /** gesture: スワイプ・左右タップで直接操作 / dock: タップで選んで下のパネルで操作 */
 export type ControlMode = 'gesture' | 'dock'
 
@@ -24,6 +27,7 @@ export interface Prefs {
   lastExpiry: Expiry
   layout: LayoutMode
   controls: ControlMode
+  bpInput: BPInput
   myCards: SavedCard[]
   /** 操作ガイドを見たか */
   guideSeen: boolean
@@ -44,7 +48,7 @@ interface Persisted {
 
 const KEY = 'bp-tracker:v2'
 const OLD_KEY = 'bp-tracker:v1'
-const DEFAULT_PREFS: Prefs = { lastExpiry: 'turnEnd', layout: 'auto', controls: 'gesture', myCards: [], guideSeen: false }
+const DEFAULT_PREFS: Prefs = { lastExpiry: 'turnEnd', layout: 'auto', controls: 'gesture', bpInput: 'pick', myCards: [], guideSeen: false }
 
 function load(): Persisted {
   try {

@@ -92,3 +92,13 @@ describe('Lv と条件付き効果', () => {
     expect(state.players.me.spirits[0].mods).toHaveLength(1)
   })
 })
+
+describe('召喚コスト', () => {
+  it('コストをリザーブからトラッシュへ払ってからコアを置く', () => {
+    const { state, log } = replay(DEFAULT_SETUP, [add('a', 1, { cost: 2 })])
+    expect(state.players.me.reserve).toBe(1)
+    expect(state.players.me.trash).toBe(2)
+    expect(state.players.me.spirits[0].cores).toBe(1)
+    expect(log[0].text).toContain('コスト2')
+  })
+})

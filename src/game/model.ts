@@ -74,7 +74,8 @@ export type GameEvent =
   | { type: 'life'; side: Side; delta: number }
   | { type: 'reserve'; side: Side; delta: number }
   | { type: 'trash'; side: Side; delta: number }
-  | { type: 'addSpirit'; side: Side; id: string; name: string; baseBP: number; cores: number; card?: CardDef }
+  /** cost：召喚・配置コスト（リザーブからトラッシュへ払う）。払ってから cores 個をカードに置く */
+  | { type: 'addSpirit'; side: Side; id: string; name: string; baseBP: number; cores: number; cost?: number; card?: CardDef }
   /** reason なし＝破壊／bounce＝手札・デッキへ／deplete＝消滅（コア不足） */
   | { type: 'removeSpirit'; side: Side; id: string; reason?: 'bounce' | 'deplete' }
   | { type: 'configCard'; side: Side; id: string; def: CardDef }
@@ -263,10 +264,15 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
     case 'addSpirit':
       return {
         state: mapPlayer(s, ev.side, (p) => {
-          const cores = s.setup.coreEnabled ? Math.min(ev.cores, p.reserve) : 0
-          const sp: Spirit = { ...ev.card, id: ev.id, name: ev.name, baseBP: ev.baseBP, cores, exhausted: false, heavy: false, memo: '', mods: [] }
+          const core = s.setup.coreEnabled
+          const want = Math.max(0, ev.cost ?? 0)
+          const paid = core ? Math.min(want, p.reserve) : 0
+          if (core && paid < want) notes.push(`リザーブが足りず、コストは ${paid} だけ払いました（軽減分はコストを減らして入力）`)
+          const cores = core ? Math.min(ev.cores, p.reserve - paid) : 0
+          if (core && cores < ev.cores) notes.push(`リザーブが足りず、置いたコアは ${cores} 個です`)
+          const sp: Spirit = { ...ev.card, ...(ev.cost !== undefined ? { cost: ev.cost } : {}), id: ev.id, name: ev.name, baseBP: ev.baseBP, cores, exhausted: false, heavy: false, memo: '', mods: [] }
           notes.push(...triggerNotes(s, ev.side, sp, 'summon'))
-          return { ...p, reserve: p.reserve - cores, spirits: [...p.spirits, sp] }
+          return { ...p, reserve: p.reserve - paid - cores, trash: p.trash + paid, spirits: [...p.spirits, sp] }
         }),
         notes,
       }
@@ -385,7 +391,16 @@ export function describe(before: GameState, after: GameState, ev: GameEvent): st
         ? `${who}リザーブ→トラッシュ ${ev.delta}`
         : `${who}トラッシュ→リザーブ ${-ev.delta}`
     case 'addSpirit':
-      return `${who}「${ev.name}」を追加（BP ${ev.baseBP}${after.setup.coreEnabled ? ` / コア${after.players[ev.side].spirits.at(-1)?.cores ?? 0}` : ''}）`
+    {
+      const nexus = ev.card?.kind === 'nexus'
+      const parts = [nexus ? '' : `BP ${ev.baseBP}`]
+      if (after.setup.coreEnabled) {
+        const paid = after.players[ev.side].trash - before.players[ev.side].trash
+        if (paid > 0) parts.push(`コスト${paid}`)
+        parts.push(`コア${after.players[ev.side].spirits.at(-1)?.cores ?? 0}`)
+      }
+      return `${who}「${ev.name}」を${nexus ? '配置' : '召喚'}（${parts.filter(Boolean).join(' / ')}）`
+    }
     case 'removeSpirit':
       return ev.reason === 'bounce'
         ? `${who}「${spiritName(before, ev.side, ev.id)}」を手札・デッキへ`

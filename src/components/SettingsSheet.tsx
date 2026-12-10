@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { nameOf, type Setup } from '../game/model'
-import type { ControlMode, LayoutMode } from '../store'
+import type { BPInput, ControlMode, LayoutMode } from '../store'
 import { Disclaimer } from './Disclaimer'
 import { Sheet } from './Sheet'
 
 const LAYOUTS: { id: LayoutMode; label: string }[] = [
-  { id: 'auto', label: '自動（画面幅）' },
+  { id: 'auto', label: '自動（スマホ：自分側／タブレット：向かい合わせ／PC：同じ向き）' },
   { id: 'shared', label: '上下共有（向かい合う）' },
   { id: 'display', label: '両方・同じ向き（PC）' },
   { id: 'single', label: '自分側のみ' },
@@ -17,6 +17,8 @@ export function SettingsSheet({
   onLayout,
   controls,
   onControls,
+  bpInput,
+  onBPInput,
   onSetup,
   onNewMatch,
   onClose,
@@ -26,6 +28,8 @@ export function SettingsSheet({
   onLayout: (l: LayoutMode) => void
   controls: ControlMode
   onControls: (c: ControlMode) => void
+  bpInput: BPInput
+  onBPInput: (b: BPInput) => void
   onSetup: (p: Partial<Setup>) => void
   onNewMatch: () => void
   onClose: () => void
@@ -43,7 +47,7 @@ export function SettingsSheet({
           ))}
         </div>
         <p className="muted small">
-          上下共有は相手側を180度回転して表示します。自動は幅・高さが600px以上で上下共有になります。ルームでつないでいる端末は「連携」で選んだ役割が優先されます。
+          上下共有は相手側を180度回転して表示します（1台を挟んで向かい合うとき用）。自動では、幅・高さが600px以上のタッチ画面で上下共有、PCでは同じ向きの両方表示になります。ルームでつないでいる端末は「連携」で選んだ役割が優先されます。
         </p>
       </section>
       <section>
@@ -64,6 +68,23 @@ export function SettingsSheet({
           直接操作：↑疲労・回復／↓破壊／←→BP／左右タップでコア／長押しで詳細。パネル操作：タップで選んで下のボタンで操作、長押しで疲労。
         </p>
       </section>
+      {controls === 'gesture' && (
+        <section>
+          <h3>左右スワイプでの BP</h3>
+          <div className="seg">
+            {(
+              [
+                ['pick', '向きだけ → 値を選ぶ'],
+                ['length', '引いた長さで決める'],
+              ] as const
+            ).map(([id, label]) => (
+              <button key={id} className={`btn seg-item ${bpInput === id ? 'on' : ''}`} onClick={() => onBPInput(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <section>
         <h3>プレイヤー名</h3>
         <div className="row">
@@ -82,16 +103,18 @@ export function SettingsSheet({
         </div>
       </section>
       <section>
-        <h3>コア管理</h3>
+        <h3>コアの記録</h3>
         <div className="seg">
           <button className={`btn seg-item ${setup.coreEnabled ? 'on' : ''}`} onClick={() => onSetup({ coreEnabled: true })}>
-            オン
+            記録する（おすすめ）
           </button>
           <button className={`btn seg-item ${!setup.coreEnabled ? 'on' : ''}`} onClick={() => onSetup({ coreEnabled: false })}>
-            オフ
+            記録しない（ライフ・BPだけ）
           </button>
         </div>
-        <p className="muted small">切り替えると、これまでの操作ログからコア数を計算し直します。</p>
+        <p className="muted small">
+          実物のコアを使っていても、アプリ側でも数を記録しておくと Lv・自動消滅・召喚コストが正しく働きます。切り替えると操作ログから計算し直します。
+        </p>
       </section>
       <section>
         <h3>対戦</h3>

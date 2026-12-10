@@ -43,6 +43,8 @@ export function SpiritCard({
   mode,
   upLabel,
   bpStep,
+  bpPick,
+  onBPPick,
   onTap,
   onDetail,
   onToggleExhaust,
@@ -63,6 +65,8 @@ export function SpiritCard({
   /** 上スワイプで行う操作名（アタック／ブロック／疲労／回復） */
   upLabel: string
   bpStep: number
+  /** true：左右スワイプで値を選ぶパネルを開く／false：長さで決める */
+  bpPick: boolean
   /** 中央タップ（dock モードではカード全体） */
   onTap: () => void
   onDetail: () => void
@@ -71,6 +75,7 @@ export function SpiritCard({
   onSwipeDown: () => void
   onCore: (delta: number) => void
   onBP: (delta: number) => void
+  onBPPick: (sign: 1 | -1) => void
 }) {
   const nexus = spirit.kind === 'nexus'
   const gesture = mode === 'gesture'
@@ -84,8 +89,9 @@ export function SpiritCard({
       onSwipeUp,
       onSwipeDown,
       onBP: (steps) => !nexus && onBP(steps * bpStep),
+      onBPPick: (sign) => !nexus && onBPPick(sign),
     },
-    { flipped, enabled: gesture },
+    { flipped, enabled: gesture, bpPick },
   )
   const press = useLongPress(onToggleExhaust, onTap)
   const handlers = gesture ? g.handlers : press
@@ -104,6 +110,8 @@ export function SpiritCard({
   else if (p?.kind === 'bp' && !nexus) {
     const d = p.steps * bpStep
     overlay = { text: `${fmtSigned(d)}\n→ BP ${bp + d}`, cls: d > 0 ? 'ov-bp up' : 'ov-bp down' }
+  } else if (p?.kind === 'bpPick' && !nexus) {
+    overlay = { text: p.sign > 0 ? 'BP＋\nを選ぶ' : 'BP−\nを選ぶ', cls: p.sign > 0 ? 'ov-bp up' : 'ov-bp down' }
   }
 
   return (
