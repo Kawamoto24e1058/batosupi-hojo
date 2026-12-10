@@ -1,4 +1,5 @@
-import { SIDE_LABEL, turnPlayerOf, type GameEvent, type GameState, type Side } from '../game/model'
+import { nameOf, turnPlayerOf, type Expiry, type GameEvent, type GameState, type Side } from '../game/model'
+import { ActionDock } from './ActionDock'
 import { STEP_LABEL, stepsForTurn } from '../game/rules'
 import { CoreDots } from './CoreDots'
 import { SpiritCard } from './SpiritCard'
@@ -24,7 +25,7 @@ function Sequence({
   return (
     <div className={`zone seq ${mine ? 'mine' : ''}`}>
       <div className="zone-label">
-        {mine ? `ターン${game.turn}・${SIDE_LABEL[side]}のターン` : `${SIDE_LABEL[tp]}のターン中`}
+        {mine ? `ターン${game.turn}・${nameOf(game.setup, side)}のターン` : `${nameOf(game.setup, tp)}のターン中`}
       </div>
       <ol className="seq-list">
         {all.map((s, i) => {
@@ -63,18 +64,33 @@ export function Mat({
   side,
   flip,
   controls,
+  selectedId,
+  moving,
+  expiry,
+  setExpiry,
   dispatch,
-  onOpenSpirit,
+  onSelect,
+  onMoveStart,
+  onDetail,
   onAdd,
 }: {
   game: GameState
   side: Side
   flip: boolean
   controls: boolean
+  /** このマットで選択中のスピリット */
+  selectedId: string | null
+  /** 選択中のスピリットからコアを移している最中 */
+  moving: boolean
+  expiry: Expiry
+  setExpiry: (e: Expiry) => void
   dispatch: (e: GameEvent) => void
-  onOpenSpirit: (id: string) => void
+  onSelect: (id: string | null) => void
+  onMoveStart: () => void
+  onDetail: (id: string) => void
   onAdd: () => void
 }) {
+  const selected = game.players[side].spirits.find((s) => s.id === selectedId)
   const player = game.players[side]
   const core = game.setup.coreEnabled
   const active = turnPlayerOf(game.setup, game.turn) === side
@@ -120,18 +136,43 @@ export function Mat({
               key={s.id}
               spirit={s}
               showCores={core}
-              onOpen={() => onOpenSpirit(s.id)}
-              onToggleExhaust={() => dispatch({ type: 'exhaust', side, id: s.id, exhausted: !s.exhausted })}
+              selected={s.id === selectedId}
+              moveTarget={moving && s.id !== selectedId}
+              onTap={() => {
+                if (moving && selected) {
+                  if (s.id !== selected.id) dispatch({ type: 'moveCore', side, from: selected.id, to: s.id })
+                  return
+                }
+                onSelect(s.id === selectedId ? null : s.id)
+              }}
+              onToggleExhaust={() =>
+                dispatch({ type: 'exhaust', side, id: s.id, state: s.exhausted ? 'ready' : 'exhausted' })
+              }
             />
           ))}
           <div className="slot">
-            <button className="card add" onClick={onAdd} aria-label={`${SIDE_LABEL[side]}のスピリットを召喚`}>
+            <button className="card add" onClick={onAdd} aria-label={`${nameOf(game.setup, side)}のスピリットを召喚`}>
               <span className="add-plus">＋</span>
               <span>召喚</span>
             </button>
           </div>
         </div>
-        {player.spirits.length > 0 && <p className="field-hint">タップ：BP修整・詳細／長押し：疲労・回復</p>}
+        {selected ? (
+          <ActionDock
+            game={game}
+            side={side}
+            spirit={selected}
+            expiry={expiry}
+            moving={moving}
+            setExpiry={setExpiry}
+            dispatch={dispatch}
+            onMoveStart={onMoveStart}
+            onDetail={() => onDetail(selected.id)}
+            onClose={() => onSelect(null)}
+          />
+        ) : (
+          player.spirits.length > 0 && <p className="field-hint">タップ：選んで操作／長押し：疲労・回復</p>
+        )}
       </div>
 
       {core && (

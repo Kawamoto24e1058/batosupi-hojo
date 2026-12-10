@@ -118,12 +118,20 @@ describe('コア', () => {
       { type: 'nextStep', until: 'main' }, // T1 自分（リフレッシュ済み）
       add('me', 'a'),
       add('opp', 'x'),
-      { type: 'exhaust', side: 'me', id: 'a', exhausted: true },
-      { type: 'exhaust', side: 'opp', id: 'x', exhausted: true },
+      { type: 'exhaust', side: 'me', id: 'a', state: 'exhausted' },
+      { type: 'exhaust', side: 'opp', id: 'x', state: 'heavy' },
       { type: 'nextStep', until: 'main' }, // T2 相手
     ])
     expect(r.state.players.me.spirits[0].exhausted).toBe(true)
-    expect(r.state.players.opp.spirits[0].exhausted).toBe(false)
+    // 重疲労はリフレッシュ1回で疲労状態になる
+    expect(r.state.players.opp.spirits[0].exhausted).toBe(true)
+    expect(r.state.players.opp.spirits[0].heavy).toBe(false)
+  })
+
+  it('コア移動はスピリット間で1個ずつ動く', () => {
+    const r = replay(DEFAULT_SETUP, [add('me', 'a', 5000, 2), add('me', 'b', 3000, 1), { type: 'moveCore', side: 'me', from: 'a', to: 'b' }])
+    expect(r.state.players.me.spirits.map((s) => s.cores)).toEqual([1, 2])
+    expect(r.state.players.me.reserve).toBe(1)
   })
 
   it('コア管理オフではコアを扱わない', () => {

@@ -1,14 +1,16 @@
 import { useState } from 'react'
-import { SIDE_LABEL, type LogEntry } from '../game/model'
+import { nameOf, type LogEntry, type Setup } from '../game/model'
 import { STEP_LABEL } from '../game/rules'
 import { Sheet } from './Sheet'
 
 export function LogSheet({
+  setup,
   log,
   cursor,
   onJump,
   onClose,
 }: {
+  setup: Setup
   log: LogEntry[]
   cursor: number
   onJump: (cursor: number) => void
@@ -29,7 +31,7 @@ export function LogSheet({
           >
             <button className="log-btn" onClick={() => setSelected(e.index)}>
               <span className="log-meta">
-                T{e.turn} {SIDE_LABEL[e.turnPlayer]} {STEP_LABEL[e.step]}
+                T{e.turn} {nameOf(setup, e.turnPlayer)} {STEP_LABEL[e.step]}
               </span>
               <span>{e.text}</span>
               {e.notes.map((n, i) => (

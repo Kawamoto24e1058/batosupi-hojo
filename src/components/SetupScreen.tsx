@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { DEFAULT_SETUP, type Setup } from '../game/model'
 import { Disclaimer } from './Disclaimer'
 
-export function SetupScreen({ onStart }: { onStart: (s: Setup) => void }) {
+export function SetupScreen({ onStart, onRoom }: { onStart: (s: Setup) => void; onRoom: () => void }) {
   const [s, setS] = useState<Setup>(DEFAULT_SETUP)
   const set = (p: Partial<Setup>) => setS((x) => ({ ...x, ...p }))
   return (
@@ -11,13 +11,31 @@ export function SetupScreen({ onStart }: { onStart: (s: Setup) => void }) {
       <p className="muted">対面対戦のBP修整・期限・コアを管理する補助ツール</p>
 
       <section>
+        <h3>プレイヤー名</h3>
+        <div className="row">
+          <input
+            className="input"
+            value={s.names.me}
+            onChange={(e) => set({ names: { ...s.names, me: e.target.value } })}
+            aria-label="プレイヤー1の名前"
+          />
+          <input
+            className="input"
+            value={s.names.opp}
+            onChange={(e) => set({ names: { ...s.names, opp: e.target.value } })}
+            aria-label="プレイヤー2の名前"
+          />
+        </div>
+      </section>
+
+      <section>
         <h3>先攻</h3>
         <div className="seg">
           <button className={`btn seg-item ${s.firstPlayer === 'me' ? 'on' : ''}`} onClick={() => set({ firstPlayer: 'me' })}>
-            自分
+            {s.names.me || '自分'}
           </button>
           <button className={`btn seg-item ${s.firstPlayer === 'opp' ? 'on' : ''}`} onClick={() => set({ firstPlayer: 'opp' })}>
-            相手
+            {s.names.opp || '相手'}
           </button>
         </div>
       </section>
@@ -73,8 +91,16 @@ export function SetupScreen({ onStart }: { onStart: (s: Setup) => void }) {
         </div>
       </section>
 
-      <button className="btn primary wide" onClick={() => onStart(s)}>
+      <button
+        className="btn primary wide"
+        onClick={() =>
+          onStart({ ...s, names: { me: s.names.me.trim() || '自分', opp: s.names.opp.trim() || '相手' } })
+        }
+      >
         対戦開始
+      </button>
+      <button className="btn wide" onClick={onRoom}>
+        ほかの端末とつなぐ・ルームに参加
       </button>
       <Disclaimer />
     </main>

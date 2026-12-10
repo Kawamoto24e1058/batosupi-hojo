@@ -1,44 +1,68 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { replay, type Expiry, type GameEvent, type Setup } from './game/model'
+import { RoomClient, randomCode, type ConnStatus } from './sync/client'
+import { applyOp, type Match, type Op } from './sync/ops'
 
-export type LayoutMode = 'auto' | 'shared' | 'single'
+/** auto: 画面幅で自動 / shared: 上下共有（相手側を180度回転） / display: 両方を同じ向き（PC・モニター用） / single: 自分側のみ */
+export type LayoutMode = 'auto' | 'shared' | 'display' | 'single'
+/** この端末がどちらの席か。both は大画面で両方を表示する端末 */
+export type Seat = 'me' | 'opp' | 'both'
 
 export interface Prefs {
   lastExpiry: Expiry
   layout: LayoutMode
 }
 
-interface Match {
-  setup: Setup
-  events: GameEvent[]
-  /** events[0..cursor) が適用済み。cursor 以降は Redo 用 */
-  cursor: number
+export interface RoomInfo {
+  code: string
+  seat: Seat
 }
 
 interface Persisted {
-  v: 1
+  v: 2
+  /** ローカル対戦、またはルームの最新状態のキャッシュ */
   match: Match | null
   prefs: Prefs
+  room: RoomInfo | null
 }
 
-const KEY = 'bp-tracker:v1'
+const KEY = 'bp-tracker:v2'
+const OLD_KEY = 'bp-tracker:v1'
 const DEFAULT_PREFS: Prefs = { lastExpiry: 'turnEnd', layout: 'auto' }
 
 function load(): Persisted {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY)
     if (raw) {
-      const p = JSON.parse(raw) as Persisted
-      if (p.v === 1) return { ...p, prefs: { ...DEFAULT_PREFS, ...p.prefs } }
+      const p = JSON.parse(raw)
+      return { v: 2, match: p.match ?? null, prefs: { ...DEFAULT_PREFS, ...p.prefs }, room: p.room ?? null }
     }
   } catch {
     // 壊れたデータは無視して初期化
   }
-  return { v: 1, match: null, prefs: DEFAULT_PREFS }
+  return { v: 2, match: null, prefs: DEFAULT_PREFS, room: null }
+}
+
+let seq = 0
+export const newId = () => `${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`
+
+interface Pending {
+  id: string
+  op: Op
 }
 
 export function useStore() {
   const [data, setData] = useState<Persisted>(load)
+  const [pending, setPending] = useState<Pending[]>([])
+  const [status, setStatus] = useState<ConnStatus>('offline')
+  const [peers, setPeers] = useState(0)
+  const clientRef = useRef<RoomClient | null>(null)
+  const pendingRef = useRef(pending)
+  useEffect(() => {
+    pendingRef.current = pending
+  }, [pending])
+  /** ルーム作成時に、空のルームへ送る初期データ */
+  const initRef = useRef<Match | null>(null)
 
   // 操作のたびに同期保存（リロード・誤って閉じた場合の復元用）
   useEffect(() => {
@@ -49,46 +73,93 @@ export function useStore() {
     }
   }, [data])
 
-  const match = data.match
-  const game = useMemo(
-    () => (match ? replay(match.setup, match.events.slice(0, match.cursor)).state : null),
-    [match],
+  const roomCode = data.room?.code
+  useEffect(() => {
+    if (!roomCode) return
+    const c = new RoomClient(roomCode, {
+      onOpen: () => {
+        c.send({ t: 'init', match: initRef.current })
+        initRef.current = null
+        // 未確定の操作を送り直す（サーバーは同じIDを二重に適用しない）
+        for (const p of pendingRef.current) c.send({ t: 'op', id: p.id, op: p.op })
+      },
+      onState: (msg) => {
+        setPeers(msg.peers)
+        setData((d) => ({ ...d, match: msg.match }))
+        if (msg.ack) {
+          setPending((ps) => {
+            const i = ps.findIndex((p) => p.id === msg.ack)
+            return i >= 0 ? ps.slice(i + 1) : ps
+          })
+        }
+      },
+      onStatus: setStatus,
+    })
+    clientRef.current = c
+    return () => {
+      c.close()
+      clientRef.current = null
+      setStatus('offline')
+    }
+  }, [roomCode])
+
+  const exec = useCallback(
+    (op: Op) => {
+      if (roomCode) {
+        const p = { id: newId(), op }
+        setPending((ps) => [...ps, p])
+        clientRef.current?.send({ t: 'op', id: p.id, op })
+      } else {
+        setData((d) => ({ ...d, match: applyOp(d.match, op) }))
+      }
+    },
+    [roomCode],
   )
+
+  // ルーム中は「サーバーの状態＋未確定の自分の操作」を表示（楽観的更新）
+  const match = useMemo(
+    () => (data.room ? pending.reduce<Match | null>((m, p) => applyOp(m, p.op), data.match) : data.match),
+    [data.room, data.match, pending],
+  )
+  const game = useMemo(() => (match ? replay(match.setup, match.events.slice(0, match.cursor)).state : null), [match])
   // Redo 側も含めた全ログ（グレー表示用）
   const fullLog = useMemo(() => (match ? replay(match.setup, match.events).log : []), [match])
 
-  const dispatch = useCallback((ev: GameEvent) => {
-    setData((d) => {
-      if (!d.match) return d
-      const events = [...d.match.events.slice(0, d.match.cursor), ev]
-      return { ...d, match: { ...d.match, events, cursor: events.length } }
-    })
-  }, [])
-
-  const setCursor = useCallback((cursor: number) => {
-    setData((d) => {
-      if (!d.match) return d
-      const c = Math.max(0, Math.min(cursor, d.match.events.length))
-      return { ...d, match: { ...d.match, cursor: c } }
-    })
-  }, [])
-
-  const undo = useCallback(() => setCursor((match?.cursor ?? 0) - 1), [setCursor, match?.cursor])
-  const redo = useCallback(() => setCursor((match?.cursor ?? 0) + 1), [setCursor, match?.cursor])
-
-  const startMatch = useCallback((setup: Setup) => {
-    setData((d) => ({ ...d, match: { setup, events: [], cursor: 0 } }))
-  }, [])
-
-  const endMatch = useCallback(() => setData((d) => ({ ...d, match: null })), [])
-
+  const dispatch = useCallback((ev: GameEvent) => exec({ k: 'dispatch', ev }), [exec])
+  const setCursor = useCallback((cursor: number) => exec({ k: 'cursor', cursor }), [exec])
+  const cursor = match?.cursor ?? 0
+  const undo = useCallback(() => setCursor(cursor - 1), [setCursor, cursor])
+  const redo = useCallback(() => setCursor(cursor + 1), [setCursor, cursor])
+  const startMatch = useCallback((setup: Setup) => exec({ k: 'new', setup }), [exec])
+  const endMatch = useCallback(() => exec({ k: 'end' }), [exec])
   /** 対戦中の設定変更（コア管理のオン・オフ等）。イベント列を再生し直すので整合が保たれる */
-  const updateSetup = useCallback((patch: Partial<Setup>) => {
-    setData((d) => (d.match ? { ...d, match: { ...d.match, setup: { ...d.match.setup, ...patch } } } : d))
-  }, [])
+  const updateSetup = useCallback((patch: Partial<Setup>) => exec({ k: 'setup', patch }), [exec])
 
   const setPrefs = useCallback((patch: Partial<Prefs>) => {
     setData((d) => ({ ...d, prefs: { ...d.prefs, ...patch } }))
+  }, [])
+
+  /** 今の対戦を持ってルームを作る */
+  const createRoom = useCallback(
+    (seat: Seat) => {
+      initRef.current = data.match
+      setPending([])
+      setData((d) => ({ ...d, room: { code: randomCode(), seat } }))
+    },
+    [data.match],
+  )
+  const joinRoom = useCallback((code: string, seat: Seat) => {
+    initRef.current = null
+    setPending([])
+    setData((d) => ({ ...d, room: { code, seat } }))
+  }, [])
+  /** ルームを抜ける（最後の状態はこの端末にローカル対戦として残る） */
+  const leaveRoom = useCallback(() => {
+    setPending([])
+    setData((d) => ({ ...d, room: null }))
+  }, [])
+  const setSeat = useCallback((seat: Seat) => {
+    setData((d) => (d.room ? { ...d, room: { ...d.room, seat } } : d))
   }, [])
 
   return {
@@ -96,6 +167,10 @@ export function useStore() {
     game,
     fullLog,
     prefs: data.prefs,
+    room: data.room,
+    status,
+    peers,
+    unsynced: pending.length,
     canUndo: !!match && match.cursor > 0,
     canRedo: !!match && match.cursor < match.events.length,
     dispatch,
@@ -106,10 +181,11 @@ export function useStore() {
     endMatch,
     updateSetup,
     setPrefs,
+    createRoom,
+    joinRoom,
+    leaveRoom,
+    setSeat,
   }
 }
 
 export type Store = ReturnType<typeof useStore>
-
-let seq = 0
-export const newId = () => `${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`

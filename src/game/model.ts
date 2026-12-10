@@ -27,6 +27,8 @@ export interface Spirit {
   baseBP: number
   cores: number
   exhausted: boolean
+  /** 重疲労（逆向き）。リフレッシュで疲労に戻る。heavy=true のとき exhausted も true */
+  heavy: boolean
   memo: string
   mods: Mod[]
 }
@@ -39,6 +41,8 @@ export interface PlayerState {
 }
 
 export interface Setup {
+  /** 画面・ログに出すプレイヤー名 */
+  names: Record<Side, string>
   firstPlayer: Side
   life: number
   reserve: number
@@ -47,6 +51,7 @@ export interface Setup {
 }
 
 export const DEFAULT_SETUP: Setup = {
+  names: { me: '自分', opp: '相手' },
   firstPlayer: 'me',
   life: INITIAL_LIFE,
   reserve: INITIAL_RESERVE,
@@ -68,13 +73,20 @@ export type GameEvent =
   | { type: 'reserve'; side: Side; delta: number }
   | { type: 'trash'; side: Side; delta: number }
   | { type: 'addSpirit'; side: Side; id: string; name: string; baseBP: number; cores: number }
-  | { type: 'removeSpirit'; side: Side; id: string }
+  | { type: 'removeSpirit'; side: Side; id: string; reason?: 'bounce' }
   | { type: 'editSpirit'; side: Side; id: string; name?: string; baseBP?: number }
   | { type: 'addMod'; side: Side; id: string; modId: string; value: number; expiry: Expiry }
   | { type: 'removeMod'; side: Side; id: string; modId: string }
-  | { type: 'exhaust'; side: Side; id: string; exhausted: boolean }
+  | { type: 'exhaust'; side: Side; id: string; state: ExState; reason?: 'attack' | 'block' }
+  | { type: 'moveCore'; side: Side; from: string; to: string }
   | { type: 'memo'; side: Side; id: string; memo: string }
   | { type: 'spiritCore'; side: Side; id: string; delta: number }
+
+export type ExState = 'ready' | 'exhausted' | 'heavy'
+export const exStateOf = (s: Spirit): ExState => (s.heavy ? 'heavy' : s.exhausted ? 'exhausted' : 'ready')
+
+/** 古い保存データ（names なし）でも動くように */
+export const nameOf = (setup: Setup, side: Side) => setup.names?.[side] || SIDE_LABEL[side]
 
 export const turnPlayerOf = (setup: Setup, turn: number): Side =>
   turn % 2 === 1 ? setup.firstPlayer : other(setup.firstPlayer)
@@ -115,7 +127,7 @@ function dropMods(state: GameState, pred: (m: Mod) => boolean, notes: string[], 
       spirits: p.spirits.map((s) => {
         const gone = s.mods.filter(pred)
         if (gone.length === 0) return s
-        notes.push(`${SIDE_LABEL[side]}「${s.name}」の ${gone.map((m) => fmtSigned(m.value)).join(' ')} が${reason}`)
+        notes.push(`${nameOf(next.setup, side)}「${s.name}」の ${gone.map((m) => fmtSigned(m.value)).join(' ')} が${reason}`)
         return { ...s, mods: s.mods.filter((m) => !pred(m)) }
       }),
     }))
@@ -130,18 +142,23 @@ function enterStep(state: GameState, notes: string[]): GameState {
     case 'core':
       // 7-3-2 ボイドからコア1個をリザーブへ
       if (!coreEnabled) return state
-      notes.push(`${SIDE_LABEL[tp]}のリザーブ +1（コアステップ）`)
+      notes.push(`${nameOf(state.setup, tp)}のリザーブ +1（コアステップ）`)
       return mapPlayer(state, tp, (p) => ({ ...p, reserve: p.reserve + 1 }))
     case 'refresh': {
       // 7-5-2 フィールドのカードをすべて回復、トラッシュのコアをすべてリザーブへ
+      // 重疲労は1回のリフレッシュで疲労状態になる（公式ルールマニュアル HEAVY EXHAUST）
       const p0 = state.players[tp]
-      if (p0.spirits.some((s) => s.exhausted)) notes.push(`${SIDE_LABEL[tp]}のスピリットを回復`)
-      if (coreEnabled && p0.trash > 0) notes.push(`${SIDE_LABEL[tp]}のトラッシュのコア ${p0.trash} 個をリザーブへ`)
+      const who = nameOf(state.setup, tp)
+      if (p0.spirits.some((s) => s.exhausted)) notes.push(`${who}のスピリットを回復`)
+      if (p0.spirits.some((s) => s.heavy)) notes.push(`重疲労のスピリットは疲労状態へ`)
+      if (coreEnabled && p0.trash > 0) notes.push(`${who}のトラッシュのコア ${p0.trash} 個をリザーブへ`)
       return mapPlayer(state, tp, (p) => ({
         ...p,
         reserve: coreEnabled ? p.reserve + p.trash : p.reserve,
         trash: coreEnabled ? 0 : p.trash,
-        spirits: p.spirits.map((s) => (s.exhausted ? { ...s, exhausted: false } : s)),
+        spirits: p.spirits.map((s) =>
+          s.heavy ? { ...s, heavy: false, exhausted: true } : s.exhausted ? { ...s, exhausted: false } : s,
+        ),
       }))
     }
     case 'end': {
@@ -212,7 +229,7 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
       return {
         state: mapPlayer(s, ev.side, (p) => {
           const cores = s.setup.coreEnabled ? Math.min(ev.cores, p.reserve) : 0
-          const sp: Spirit = { id: ev.id, name: ev.name, baseBP: ev.baseBP, cores, exhausted: false, memo: '', mods: [] }
+          const sp: Spirit = { id: ev.id, name: ev.name, baseBP: ev.baseBP, cores, exhausted: false, heavy: false, memo: '', mods: [] }
           return { ...p, reserve: p.reserve - cores, spirits: [...p.spirits, sp] }
         }),
         notes,
@@ -253,7 +270,23 @@ export function apply(state: GameState, ev: GameEvent): ApplyResult {
         notes,
       }
     case 'exhaust':
-      return { state: mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, exhausted: ev.exhausted })), notes }
+      return {
+        state: mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, exhausted: ev.state !== 'ready', heavy: ev.state === 'heavy' })),
+        notes,
+      }
+    case 'moveCore': {
+      const p = s.players[ev.side]
+      const from = p.spirits.find((x) => x.id === ev.from)
+      const to = p.spirits.find((x) => x.id === ev.to)
+      if (!s.setup.coreEnabled || !from || !to || from.cores === 0 || ev.from === ev.to) return { state: s, notes }
+      let next = mapSpirit(s, ev.side, ev.from, (x) => ({ ...x, cores: x.cores - 1 }))
+      next = mapSpirit(next, ev.side, ev.to, (x) => ({ ...x, cores: x.cores + 1 }))
+      if (from.cores === 1) notes.push(`「${from.name}」のコアが0個です（Lv1を維持できない場合は消滅）`)
+      return { state: next, notes }
+    }
+    default:
+      // 未知のイベント（新しい版の端末から届いた等）は無視する
+      return { state: s, notes }
     case 'memo':
       return { state: mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, memo: ev.memo })), notes }
     case 'spiritCore': {
@@ -287,11 +320,11 @@ function spiritName(state: GameState, side: Side, id: string) {
 }
 
 export function describe(before: GameState, after: GameState, ev: GameEvent): string {
-  const who = 'side' in ev ? SIDE_LABEL[ev.side] : ''
+  const who = 'side' in ev ? nameOf(before.setup, ev.side) : ''
   switch (ev.type) {
     case 'nextStep':
       return after.turn !== before.turn
-        ? `ターン${after.turn}（${SIDE_LABEL[turnPlayerOf(after.setup, after.turn)]}）${STEP_LABEL[after.step]}ステップへ`
+        ? `ターン${after.turn}（${nameOf(after.setup, turnPlayerOf(after.setup, after.turn))}）${STEP_LABEL[after.step]}ステップへ`
         : `${STEP_LABEL[after.step]}ステップへ`
     case 'endBattle':
       return 'バトル終了'
@@ -306,7 +339,9 @@ export function describe(before: GameState, after: GameState, ev: GameEvent): st
     case 'addSpirit':
       return `${who}「${ev.name}」を追加（BP ${ev.baseBP}${after.setup.coreEnabled ? ` / コア${after.players[ev.side].spirits.at(-1)?.cores ?? 0}` : ''}）`
     case 'removeSpirit':
-      return `${who}「${spiritName(before, ev.side, ev.id)}」を場から除去`
+      return ev.reason === 'bounce'
+        ? `${who}「${spiritName(before, ev.side, ev.id)}」を手札・デッキへ`
+        : `${who}「${spiritName(before, ev.side, ev.id)}」を破壊・消滅`
     case 'editSpirit': {
       const parts: string[] = []
       if (ev.name !== undefined) parts.push(`名前→${ev.name}`)
@@ -322,8 +357,16 @@ export function describe(before: GameState, after: GameState, ev: GameEvent): st
       const m = before.players[ev.side].spirits.find((x) => x.id === ev.id)?.mods.find((x) => x.id === ev.modId)
       return `${who}「${spiritName(before, ev.side, ev.id)}」の修整 ${m ? fmtSigned(m.value) : ''} を削除`
     }
-    case 'exhaust':
-      return `${who}「${spiritName(before, ev.side, ev.id)}」を${ev.exhausted ? '疲労' : '回復'}`
+    case 'exhaust': {
+      const n = `${who}「${spiritName(before, ev.side, ev.id)}」`
+      if (ev.reason === 'attack') return `${n}でアタック（疲労）`
+      if (ev.reason === 'block') return `${n}でブロック（疲労）`
+      return `${n}を${{ ready: '回復', exhausted: '疲労', heavy: '重疲労' }[ev.state]}`
+    }
+    case 'moveCore':
+      return `${who}コア移動「${spiritName(before, ev.side, ev.from)}」→「${spiritName(before, ev.side, ev.to)}」`
+    default:
+      return '（この版では表示できない操作）'
     case 'memo':
       return `${who}「${spiritName(before, ev.side, ev.id)}」のメモを更新`
     case 'spiritCore':

@@ -29,28 +29,34 @@ export function BPBreakdown({ spirit }: { spirit: Spirit }) {
 export function SpiritCard({
   spirit,
   showCores,
-  onOpen,
+  selected,
+  moveTarget,
+  onTap,
   onToggleExhaust,
 }: {
   spirit: Spirit
   showCores: boolean
-  onOpen: () => void
+  selected: boolean
+  /** コア移動中に、移動先として選べる状態 */
+  moveTarget: boolean
+  onTap: () => void
   onToggleExhaust: () => void
 }) {
-  const press = useLongPress(onToggleExhaust, onOpen)
+  const press = useLongPress(onToggleExhaust, onTap)
   const bp = currentBP(spirit)
   const diff = bp - spirit.baseBP
   const tone = diff > 0 ? 'up' : diff < 0 ? 'down' : ''
   return (
-    <div className={`slot ${spirit.exhausted ? 'exhausted' : ''}`}>
+    <div className={`slot ${spirit.heavy ? 'heavy' : spirit.exhausted ? 'exhausted' : ''}`}>
       <div
-        className={`card ${tone}`}
+        className={`card ${tone} ${selected ? 'selected' : ''} ${moveTarget ? 'move-target' : ''}`}
         role="button"
         tabIndex={0}
-        aria-label={`${spirit.name} BP ${bp}${spirit.exhausted ? ' 疲労中' : ''}`}
+        aria-label={`${spirit.name} BP ${bp}${spirit.heavy ? ' 重疲労' : spirit.exhausted ? ' 疲労中' : ''}`}
+        aria-pressed={selected}
         {...press}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') onOpen()
+          if (e.key === 'Enter') onTap()
           if (e.key === ' ') onToggleExhaust()
         }}
       >
@@ -76,7 +82,9 @@ export function SpiritCard({
           {showCores && spirit.cores === 0 && <span className="warn-text">コア0</span>}
           {spirit.memo && <span className="memo-badge">📝</span>}
         </div>
-        {spirit.exhausted && <div className="card-ex">疲労</div>}
+        {spirit.exhausted && <div className="card-ex">{spirit.heavy ? '重疲労' : '疲労'}</div>}
+        {bp <= 0 && <div className="card-zero">BP0以下</div>}
+        {moveTarget && <div className="card-move">ここへ ●+1</div>}
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { EXPIRY_LABEL, fmtSigned, type Expiry, type GameEvent, type Side, type Spirit } from '../game/model'
+import { EXPIRY_LABEL, exStateOf, fmtSigned, type Expiry, type GameEvent, type Side, type Spirit } from '../game/model'
 import { newId } from '../store'
 import { BPBreakdown } from './SpiritCard'
 import { Sheet } from './Sheet'
@@ -147,13 +147,19 @@ export function SpiritSheet({
 
       <section>
         <h3>状態</h3>
+        <div className="seg">
+          {(['ready', 'exhausted', 'heavy'] as const).map((st) => (
+            <button
+              key={st}
+              className={`btn seg-item ${exStateOf(spirit) === st ? 'on' : ''}`}
+              onClick={() => dispatch({ type: 'exhaust', side, id, state: st })}
+            >
+              {{ ready: '回復', exhausted: '疲労', heavy: '重疲労' }[st]}
+            </button>
+          ))}
+        </div>
+        <p className="muted small">重疲労はリフレッシュステップで疲労状態に戻ります。</p>
         <div className="row">
-          <button
-            className={`btn ${spirit.exhausted ? 'on' : ''}`}
-            onClick={() => dispatch({ type: 'exhaust', side, id, exhausted: !spirit.exhausted })}
-          >
-            {spirit.exhausted ? '回復させる' : '疲労させる'}
-          </button>
           <button
             className="btn danger"
             onClick={() => {
@@ -161,7 +167,16 @@ export function SpiritSheet({
               onClose()
             }}
           >
-            破壊・消滅（場から除く）
+            破壊・消滅
+          </button>
+          <button
+            className="btn"
+            onClick={() => {
+              dispatch({ type: 'removeSpirit', side, id, reason: 'bounce' })
+              onClose()
+            }}
+          >
+            手札・デッキに戻す
           </button>
         </div>
       </section>
