@@ -248,8 +248,8 @@ export function effectChangeNotes(before: GameState, after: GameState, nameOfSid
 }
 
 /** 誘発型効果のお知らせ */
-export function triggerNotes(g: GameState, _side: Side, card: Spirit, on: TriggerOn): string[] {
+export function triggerNotes(g: GameState, side: Side, card: Spirit, on: TriggerOn): string[] {
   return (card.effects ?? [])
     .filter((e) => e.kind === 'trigger' && e.on === on && lvOf(card, g.setup.coreEnabled) >= e.minLv)
-    .map((e) => `🔔『${TRIGGER_LABEL[on]}』「${card.name}」：${e.kind === 'trigger' ? e.text : ''}`)
+    .map((e) => `🔔『${TRIGGER_LABEL[on]}』${g.setup.names[side]}「${card.name}」：${e.kind === 'trigger' ? e.text : ''}`)
 }

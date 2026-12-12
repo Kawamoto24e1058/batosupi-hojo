@@ -9,6 +9,7 @@ import { newId } from '../store'
 import { ActionDock } from './ActionDock'
 import { STEP_LABEL, stepsForTurn, type StepId } from '../game/rules'
 import { CoreDots } from './CoreDots'
+import { expiringMods } from '../game/reminders'
 import { SpiritCard, type CardMode } from './SpiritCard'
 
 /** ターン表示とステップ操作（1行）。細かいステップ一覧は出さず、必要な区切りだけボタンにする */
@@ -17,11 +18,13 @@ function TurnBar({
   side,
   controls,
   dispatch,
+  onMemo,
 }: {
   game: GameState
   side: Side
   controls: boolean
   dispatch: (e: GameEvent) => void
+  onMemo: () => void
 }) {
   const tp = turnPlayerOf(game.setup, game.turn)
   const mine = tp === side
@@ -32,9 +35,13 @@ function TurnBar({
   const step = game.step
   const beforeMain = steps.indexOf(step) < steps.indexOf('main')
   const next = (until?: StepId) => dispatch({ type: 'nextStep', until })
+  // ターン終了で消える修整・このターンのやることを、押す前にボタンへ出す（止めはしない）
+  const losing = expiringMods(game, 'turn').length
+  const open = (game.todos ?? []).filter((t) => t.until === game.turn || t.until === 'step').length
+  const warn = [losing ? `修整${losing}が消える` : '', open ? `未確認${open}` : ''].filter(Boolean).join('・')
   const endTurn = (
-    <button className="btn primary" onClick={() => next('main')}>
-      ターン終了 ▶
+    <button className="btn primary end-turn" onClick={() => next('main')}>
+      ターン終了 ▶{warn && <small className="end-warn">{warn}</small>}
     </button>
   )
   return (
@@ -45,6 +52,9 @@ function TurnBar({
             <b>ターン{game.turn}</b>
             <span className={mine ? '' : 'opp-turn'}>{nameOf(game.setup, tp)}のターン</span>
             <span className={`phase ${step === 'attack' ? 'attack' : ''}`}>{STEP_LABEL[step]}</span>
+            <button className="btn sm memo-btn" onClick={onMemo} aria-label="忘れ防止メモを追加">
+              📌
+            </button>
           </>
         ) : (
           <span className="muted">{nameOf(game.setup, side)}：待機中</span>
@@ -106,6 +116,7 @@ export function Mat({
   onMoveStart,
   onDetail,
   onAdd,
+  onMemo,
 }: {
   game: GameState
   evals: Map<string, CardEval>
@@ -130,6 +141,7 @@ export function Mat({
   onDetail: (id: string) => void
   /** nexus=true でネクサスの配置 */
   onAdd: (nexus: boolean) => void
+  onMemo: () => void
 }) {
   const selected = game.players[side].spirits.find((s) => s.id === selectedId)
   const player = game.players[side]
@@ -158,7 +170,7 @@ export function Mat({
   const gestureExpiry: Expiry = inAttack ? 'battle' : 'turnEnd'
   return (
     <section className={`mat ${side} ${flip ? 'flip' : ''} ${active ? 'active' : ''} ${core ? '' : 'nocore'}`}>
-      <TurnBar game={game} side={side} controls={controls} dispatch={dispatch} />
+      <TurnBar game={game} side={side} controls={controls} dispatch={dispatch} onMemo={onMemo} />
 
       <div className="zone life" data-drop={core ? dropAttr(side, 'life') : undefined}>
         <div className="zone-label">ライフ</div>

@@ -4,6 +4,8 @@ import { BattleBar } from './components/BattleBar'
 import { CoreDragProvider } from './components/CoreDrag'
 import { GuideSheet } from './components/GuideSheet'
 import { LogSheet } from './components/LogSheet'
+import { MemoSheet } from './components/MemoSheet'
+import { TodoTray } from './components/TodoTray'
 import { Mat } from './components/Mat'
 import { RoomSheet } from './components/RoomSheet'
 import { SettingsSheet } from './components/SettingsSheet'
@@ -24,6 +26,7 @@ type Panel =
   | { kind: 'settings' }
   | { kind: 'room'; code?: string }
   | { kind: 'guide' }
+  | { kind: 'memo'; side: Side }
   | null
 
 type View = 'shared' | 'display' | 'single'
@@ -89,7 +92,7 @@ export default function App() {
       <>
         <SetupScreen onStart={store.startMatch} onRoom={() => setPanel({ kind: 'room' })} />
         {room && <p className="setup-room">ルーム {room.code} に参加中：だれかが対戦を開始すると全員の画面に表示されます</p>}
-        {roomPanel}
+      {roomPanel}
       </>
     )
   }
@@ -176,6 +179,7 @@ export default function App() {
       onMoveStart={() => setMoving(true)}
       onDetail={(id) => setPanel({ kind: 'spirit', side, id })}
       onAdd={(nexus) => setPanel({ kind: 'add', side, nexus })}
+      onMemo={() => setPanel({ kind: 'memo', side })}
     />
   )
 
@@ -200,7 +204,12 @@ export default function App() {
 
   const openSpirit = panel?.kind === 'spirit' ? game.players[panel.side].spirits.find((s) => s.id === panel.id) : undefined
 
-  const battle = <BattleBar game={game} evals={evals} dispatch={dispatch} />
+  const battle = (
+    <>
+      <BattleBar game={game} evals={evals} dispatch={dispatch} />
+      <TodoTray game={game} dispatch={dispatch} />
+    </>
+  )
 
   return (
     <CoreDragProvider dispatch={dispatch}>
@@ -241,6 +250,9 @@ export default function App() {
                     lvBPs: openSpirit.lvBPs,
                     noDeplete: openSpirit.noDeplete,
                     effects: openSpirit.effects,
+                    color: openSpirit.color,
+                    symbols: openSpirit.symbols,
+                    shinkaiho: openSpirit.shinkaiho,
                   },
                 },
               ],
@@ -303,6 +315,7 @@ export default function App() {
           }}
         />
       )}
+      {panel?.kind === 'memo' && <MemoSheet game={game} side={panel.side} dispatch={dispatch} onClose={() => setPanel(null)} />}
       {roomPanel}
     </div>
     </CoreDragProvider>

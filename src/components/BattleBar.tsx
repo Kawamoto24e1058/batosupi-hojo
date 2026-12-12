@@ -1,6 +1,24 @@
 import { cardKey, type CardEval } from '../game/cards'
 import { nameOf, other, type GameEvent, type GameState, type Side } from '../game/model'
 
+/** 公式ルールマニュアル「バトルの手順」❶〜❼。いまどこかを示す */
+const FLOW = ['アタック', 'フラッシュ', 'ブロック', 'フラッシュ', '解決', '破壊', '終了']
+
+function BattleFlow({ at, hint }: { at: number; hint: string }) {
+  return (
+    <div className="battle-flow">
+      <ol aria-label="バトルの手順">
+        {FLOW.map((f, i) => (
+          <li key={i} className={i < at ? 'done' : i === at ? 'now' : ''}>
+            {f}
+          </li>
+        ))}
+      </ol>
+      <span className="flow-hint">{hint}</span>
+    </div>
+  )
+}
+
 /**
  * 進行中のバトル。アタック（上スワイプ）で表示し、ブロックされたら BP を比べて結果をワンタップで反映する。
  * ライフが0になったときの表示もここに出す。
@@ -44,14 +62,14 @@ export function BattleBar({
           <span>
             {who(b.attacker.side, atk.name)} <b>BP {atkBP}</b>
           </span>
-          <span className="muted small">相手がブロックするなら、相手のスピリットを上スワイプ</span>
         </div>
+        <BattleFlow at={1} hint="フラッシュは防御側から交互に（両者パスで終了）→ ブロックは相手のスピリットを上スワイプ" />
         <div className="battle-actions">
           <button className="btn danger" onClick={() => dispatch({ type: 'endBattle', damage: { side: def, n } })}>
             {nameOf(game.setup, def)}のライフ −{n}
           </button>
           <button className="btn" onClick={() => dispatch({ type: 'endBattle', destroy: [b.attacker] })}>
-            ブロックされて負け（破壊）
+            ブロックされ負け
           </button>
           <button className="btn ghost" onClick={() => dispatch({ type: 'endBattle' })}>
             何もせず終了
@@ -80,6 +98,7 @@ export function BattleBar({
           {blk.name} <b className={blkBP >= atkBP ? 'win' : 'lose'}>{blkBP}</b>
         </span>
       </div>
+      <BattleFlow at={3} hint="ブロック時効果 → フラッシュ（防御側から交互）→ BPの低い方を破壊（同じなら両方）" />
       <div className="battle-actions">
         <button className="btn primary" onClick={() => dispatch({ type: 'endBattle', destroy })}>
           {result}して終了

@@ -47,6 +47,19 @@ export interface PlayerState {
   soul?: SoulLoc
 }
 
+/**
+ * やること（忘れ防止）。登録した誘発効果・有効になった効果・ターン開始の作業・手書きメモ。
+ * until: battle＝バトル終了まで／step＝そのステップの間／never＝消すまで／数値＝そのターンが終わるまで
+ */
+export interface Todo {
+  id: string
+  text: string
+  kind: 'trigger' | 'effect' | 'turn' | 'memo'
+  until: 'battle' | 'step' | 'never' | number
+  turn: number
+  step: StepId
+}
+
 /** 進行中のバトル（アタックで始まり、バトル終了で消える） */
 export interface Battle {
   attacker: { side: Side; id: string }
@@ -78,6 +91,9 @@ export interface GameState {
   step: StepId
   players: Record<Side, PlayerState>
   battle?: Battle | null
+  todos?: Todo[]
+  /** やることの通し番号（リプレイで同じIDになるよう状態に持つ） */
+  todoSeq?: number
 }
 
 export type GameEvent =
@@ -95,6 +111,10 @@ export type GameEvent =
   | { type: 'removeSpirit'; side: Side; id: string; reason?: 'bounce' | 'deplete' }
   | { type: 'configCard'; side: Side; id: string; def: CardDef }
   | { type: 'setModExpiry'; side: Side; id: string; modId: string; expiry: Expiry }
+  /** やることを確認済みにする（リストから消す） */
+  | { type: 'todoDone'; id: string }
+  /** 手書きのメモ（相手の効果など、登録していないことの忘れ防止） */
+  | { type: 'todoAdd'; side: Side; text: string; expiry: Expiry }
   | { type: 'editSpirit'; side: Side; id: string; name?: string; baseBP?: number }
   | { type: 'addMod'; side: Side; id: string; modId: string; value: number; expiry: Expiry }
   | { type: 'removeMod'; side: Side; id: string; modId: string }
@@ -285,12 +305,48 @@ export function pendingDepletion(state: GameState): { side: Side; id: string }[]
  * 実際の対戦でコアを置き換えている途中に一時的に0個になっても、すぐには消えない。
  */
 export function apply(state: GameState, ev: GameEvent): ApplyResult {
-  if (CORE_ONLY.has(ev.type)) return applyOne(state, ev)
-  const notes: string[] = []
-  let s = state
-  for (const d of pendingDepletion(s)) s = depleteIfNeeded(s, d.side, d.id, notes)
-  const r = applyOne(s, ev)
-  return { state: r.state, notes: [...notes, ...r.notes] }
+  let r: ApplyResult
+  if (CORE_ONLY.has(ev.type)) r = applyOne(state, ev)
+  else {
+    const notes: string[] = []
+    let s = state
+    for (const d of pendingDepletion(s)) s = depleteIfNeeded(s, d.side, d.id, notes)
+    const one = applyOne(s, ev)
+    r = { state: one.state, notes: [...notes, ...one.notes] }
+  }
+  r.notes.push(...effectChangeNotes(state, r.state, (side) => nameOf(state.setup, side)))
+  return { state: syncTodos(state, r.state, r.notes), notes: r.notes }
+}
+
+/** 期限が切れたやることを消し、今回の操作で出た誘発・効果の変化をやることに加える */
+function syncTodos(before: GameState, after: GameState, notes: string[]): GameState {
+  const cur = after.todos ?? []
+  const keep = cur.filter((t) =>
+    t.until === 'never'
+      ? true
+      : t.until === 'battle'
+        ? !!after.battle
+        : t.until === 'step'
+          ? t.step === after.step && t.turn === after.turn
+          : t.until >= after.turn,
+  )
+  let seq = after.todoSeq ?? 0
+  const mk = (text: string, kind: Todo['kind'], until: Todo['until']): Todo => ({ id: `t${++seq}`, text, kind, until, turn: after.turn, step: after.step })
+  const add: Todo[] = []
+  for (const n of notes) {
+    if (n.startsWith('🔔')) add.push(mk(n.slice(2).trim(), 'trigger', after.battle ? 'battle' : after.turn))
+    else if (n.endsWith('が有効になりました')) add.push(mk(n, 'effect', after.turn))
+  }
+  // メインステップに入った（ターン開始〜リフレッシュを通過した）ときの実物側の作業
+  const steps = stepsForTurn(after.setup.format, after.turn)
+  const fromStart = before.turn !== after.turn || steps.indexOf(before.step) < steps.indexOf('main')
+  if (after.step === 'main' && fromStart) {
+    const tp = turnPlayerOf(after.setup, after.turn)
+    const work = ['ドロー1枚', steps.includes('core') ? 'コア+1' : '', after.turn > 1 ? '回復・トラッシュのコアをリザーブへ' : ''].filter(Boolean)
+    add.push(mk(`${nameOf(after.setup, tp)}のターン開始：${work.join('・')}（実物も）`, 'turn', 'step'))
+  }
+  if (add.length === 0 && keep.length === cur.length) return after
+  return { ...after, todos: [...keep, ...add], todoSeq: seq }
 }
 
 function applyOne(state: GameState, ev: GameEvent): ApplyResult {
@@ -364,6 +420,16 @@ function applyOne(state: GameState, ev: GameEvent): ApplyResult {
     case 'configCard': {
       const next = mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, ...ev.def }))
       return { state: next, notes }
+    }
+    case 'todoDone':
+      return { state: { ...s, todos: (s.todos ?? []).filter((t) => t.id !== ev.id) }, notes }
+    case 'todoAdd': {
+      const text = ev.text.trim().slice(0, 120)
+      if (!text) return { state: s, notes }
+      const seq = (s.todoSeq ?? 0) + 1
+      const until: Todo['until'] = ev.expiry === 'battle' ? (s.battle ? 'battle' : s.turn) : ev.expiry === 'permanent' ? 'never' : (expiryTurn(s, ev.side, ev.expiry) ?? s.turn)
+      const t: Todo = { id: `t${seq}`, text: `${nameOf(s.setup, ev.side)}：${text}`, kind: 'memo', until, turn: s.turn, step: s.step }
+      return { state: { ...s, todos: [...(s.todos ?? []), t], todoSeq: seq }, notes }
     }
     case 'setModExpiry':
       return {
@@ -499,6 +565,10 @@ export function describe(before: GameState, after: GameState, ev: GameEvent): st
           : `${who}「${spiritName(before, ev.side, ev.id)}」を破壊`
     case 'configCard':
       return `${who}「${spiritName(before, ev.side, ev.id)}」の設定（Lv・効果など）を変更`
+    case 'todoDone':
+      return `確認済み：${before.todos?.find((t) => t.id === ev.id)?.text ?? ''}`
+    case 'todoAdd':
+      return `${who}メモ「${ev.text.trim()}」（${EXPIRY_LABEL[ev.expiry]}）`
     case 'setModExpiry': {
       const m = before.players[ev.side].spirits.find((x) => x.id === ev.id)?.mods.find((x) => x.id === ev.modId)
       return `${who}「${spiritName(before, ev.side, ev.id)}」の修整 ${m ? fmtSigned(m.value) : ''} の期限→${EXPIRY_LABEL[ev.expiry]}`
@@ -541,7 +611,6 @@ export function replay(setup: Setup, events: GameEvent[]): { state: GameState; l
   const log: LogEntry[] = []
   events.forEach((ev, index) => {
     const { state: next, notes } = apply(state, ev)
-    notes.push(...effectChangeNotes(state, next, (side) => nameOf(setup, side)))
     log.push({
       index,
       turn: next.turn,
