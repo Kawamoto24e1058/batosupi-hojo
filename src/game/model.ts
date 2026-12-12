@@ -1,5 +1,5 @@
 import { baseBPOf, effectChangeNotes, shouldDeplete, triggerNotes, type CardDef, type TriggerOn } from './cards'
-import { cardLeaves, LOC_LABEL, moveCores, type CoreLoc, type SoulLoc, type SoulMode } from './cores'
+import { cardLeaves, LOC_LABEL, moveCores, soulOf, type CoreLoc, type SoulLoc, type SoulMode } from './cores'
 import { INITIAL_LIFE, INITIAL_RESERVE, STEP_LABEL, stepsForTurn, type Format, type StepId } from './rules'
 
 export type Side = 'me' | 'opp'
@@ -36,6 +36,8 @@ export interface Spirit extends CardDef {
   mods: Mod[]
   /** ソウルコアが置かれている */
   soul?: boolean
+  /** 自分で使う効果を最後に使ったターン（1ターンに1回の判定） */
+  used?: Record<string, number>
 }
 
 export interface PlayerState {
@@ -111,6 +113,13 @@ export type GameEvent =
   | { type: 'removeSpirit'; side: Side; id: string; reason?: 'bounce' | 'deplete' }
   | { type: 'configCard'; side: Side; id: string; def: CardDef }
   | { type: 'setModExpiry'; side: Side; id: string; modId: string; expiry: Expiry }
+  /**
+   * マジックを使う（11-3-1）。軽減後のコストをリザーブからトラッシュへ払う。
+   * soul=true は《ソウルマジック》（12-2-1-2）：ソウルコアだけで払う
+   */
+  | { type: 'useMagic'; side: Side; name: string; cost: number; timing: 'main' | 'flash'; soul?: boolean }
+  /** カードの【フラッシュ】／【メイン】効果を使った（1ターンに1回の記録） */
+  | { type: 'useEffect'; side: Side; id: string; effectId: string }
   /** やることを確認済みにする（リストから消す） */
   | { type: 'todoDone'; id: string }
   /** 手書きのメモ（相手の効果など、登録していないことの忘れ防止） */
@@ -135,7 +144,7 @@ export const turnPlayerOf = (setup: Setup, turn: number): Side =>
 /** 修整込みの BP（他カードの効果は含まない。盤面全体は cards.ts の evaluate を使う） */
 export const currentBP = (s: Spirit, coreEnabled = true) => baseBPOf(s, coreEnabled) + s.mods.reduce((a, m) => a + m.value, 0)
 
-function expiryTurn(state: GameState, owner: Side, expiry: Expiry): number | undefined {
+export function expiryTurn(state: GameState, owner: Side, expiry: Expiry): number | undefined {
   if (expiry === 'turnEnd') return state.turn
   // 「次の相手ターン」はスピリットの持ち主から見た相手のターン
   if (expiry === 'oppTurnEnd') return turnPlayerOf(state.setup, state.turn) === owner ? state.turn + 1 : state.turn + 2
@@ -421,6 +430,28 @@ function applyOne(state: GameState, ev: GameEvent): ApplyResult {
       const next = mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, ...ev.def }))
       return { state: next, notes }
     }
+    case 'useMagic': {
+      if (!s.setup.coreEnabled) return { state: s, notes }
+      const p = s.players[ev.side]
+      if (ev.soul) {
+        const at = soulOf(p) === 'field' ? p.spirits.find((x) => x.soul) : undefined
+        const from: CoreLoc = at ? `card:${at.id}` : soulOf(p) === 'reserve' ? 'reserve' : 'trash'
+        if (from === 'trash') {
+          notes.push('ソウルコアがトラッシュにあるため、《ソウルマジック》で払えません')
+          return { state: s, notes }
+        }
+        return { state: mv(s, ev.side, from, 'trash', 1, 'only').state, notes }
+      }
+      const want = Math.max(0, ev.cost)
+      const r = mv(s, ev.side, 'reserve', 'trash', want, 'avoid')
+      if (r.moved < want) notes.push(`リザーブが ${want - r.moved} 個足りません。フィールドのコアをトラッシュへドラッグして払ってください`)
+      return { state: r.state, notes }
+    }
+    case 'useEffect':
+      return {
+        state: mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, used: { ...sp.used, [ev.effectId]: s.turn } })),
+        notes,
+      }
     case 'todoDone':
       return { state: { ...s, todos: (s.todos ?? []).filter((t) => t.id !== ev.id) }, notes }
     case 'todoAdd': {
@@ -565,6 +596,13 @@ export function describe(before: GameState, after: GameState, ev: GameEvent): st
           : `${who}「${spiritName(before, ev.side, ev.id)}」を破壊`
     case 'configCard':
       return `${who}「${spiritName(before, ev.side, ev.id)}」の設定（Lv・効果など）を変更`
+    case 'useMagic':
+      return `${who}マジック「${ev.name || 'マジック'}」【${ev.timing === 'flash' ? 'フラッシュ' : 'メイン'}】${ev.soul ? '《ソウルマジック》ソウルコアで支払い' : before.setup.coreEnabled ? `コスト${ev.cost}` : ''}`
+    case 'useEffect': {
+      const sp = before.players[ev.side].spirits.find((x) => x.id === ev.id)
+      const e = sp?.effects?.find((x) => x.id === ev.effectId)
+      return `${who}「${sp?.name ?? ''}」の効果を使用：${e && e.kind === 'trigger' ? e.text : ''}`
+    }
     case 'todoDone':
       return `確認済み：${before.todos?.find((t) => t.id === ev.id)?.text ?? ''}`
     case 'todoAdd':

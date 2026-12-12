@@ -62,3 +62,26 @@ export function recentSummons(events: GameEvent[], side: Side, limit = 3): Quick
   }
   return out
 }
+
+export interface RecentMagic {
+  key: string
+  name: string
+  cost: number
+  timing: 'main' | 'flash'
+  soul?: boolean
+}
+
+/** この対戦で最近使ったマジック（同じ名前・コストはまとめる） */
+export function recentMagics(events: GameEvent[], side: Side, limit = 4): RecentMagic[] {
+  const out: RecentMagic[] = []
+  const seen = new Set<string>()
+  for (let i = events.length - 1; i >= 0 && out.length < limit; i--) {
+    const e = events[i]
+    if (e.type !== 'useMagic' || e.side !== side) continue
+    const key = `${e.name}|${e.cost}|${e.timing}|${e.soul ? 1 : 0}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({ key, name: e.name, cost: e.cost, timing: e.timing, soul: e.soul })
+  }
+  return out
+}

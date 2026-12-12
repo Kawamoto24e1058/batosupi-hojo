@@ -19,12 +19,14 @@ function TurnBar({
   controls,
   dispatch,
   onMemo,
+  onMagic,
 }: {
   game: GameState
   side: Side
   controls: boolean
   dispatch: (e: GameEvent) => void
   onMemo: () => void
+  onMagic: () => void
 }) {
   const tp = turnPlayerOf(game.setup, game.turn)
   const mine = tp === side
@@ -52,6 +54,9 @@ function TurnBar({
             <b>ターン{game.turn}</b>
             <span className={mine ? '' : 'opp-turn'}>{nameOf(game.setup, tp)}のターン</span>
             <span className={`phase ${step === 'attack' ? 'attack' : ''}`}>{STEP_LABEL[step]}</span>
+            <button className="btn sm memo-btn" onClick={onMagic} aria-label={`${nameOf(game.setup, side)}がマジックを使う`}>
+              🪄
+            </button>
             <button className="btn sm memo-btn" onClick={onMemo} aria-label="忘れ防止メモを追加">
               📌
             </button>
@@ -117,6 +122,7 @@ export function Mat({
   onDetail,
   onAdd,
   onMemo,
+  onMagic,
 }: {
   game: GameState
   evals: Map<string, CardEval>
@@ -142,6 +148,7 @@ export function Mat({
   /** nexus=true でネクサスの配置 */
   onAdd: (nexus: boolean) => void
   onMemo: () => void
+  onMagic: () => void
 }) {
   const selected = game.players[side].spirits.find((s) => s.id === selectedId)
   const player = game.players[side]
@@ -170,7 +177,7 @@ export function Mat({
   const gestureExpiry: Expiry = inAttack ? 'battle' : 'turnEnd'
   return (
     <section className={`mat ${side} ${flip ? 'flip' : ''} ${active ? 'active' : ''} ${core ? '' : 'nocore'}`}>
-      <TurnBar game={game} side={side} controls={controls} dispatch={dispatch} onMemo={onMemo} />
+      <TurnBar game={game} side={side} controls={controls} dispatch={dispatch} onMemo={onMemo} onMagic={onMagic} />
 
       <div className="zone life" data-drop={core ? dropAttr(side, 'life') : undefined}>
         <div className="zone-label">ライフ</div>
@@ -209,6 +216,7 @@ export function Mat({
           {nexuses.map((s) => (
             <SpiritCard
               key={s.id}
+              turn={game.turn}
               side={side}
               spirit={s}
               ev={evals.get(cardKey(side, s.id))!}
@@ -259,6 +267,7 @@ export function Mat({
           {spirits.map((s) => (
             <SpiritCard
               key={s.id}
+              turn={game.turn}
               side={side}
               spirit={s}
               ev={evals.get(cardKey(side, s.id))!}
@@ -316,6 +325,9 @@ export function Mat({
         {pickSpirit ? (
           <BPPicker
             key={`${picking.id}${picking.sign}`}
+            game={game}
+            side={side}
+            onRemove={(modId) => dispatch({ type: 'removeMod', side, id: pickSpirit.id, modId })}
             spirit={pickSpirit}
             bp={evals.get(cardKey(side, pickSpirit.id))?.total ?? 0}
             sign={picking.sign}

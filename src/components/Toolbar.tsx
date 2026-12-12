@@ -1,11 +1,10 @@
 import { EXPIRY_LABEL, nameOf, type Expiry, type GameEvent, type GameState, type Side } from '../game/model'
 import type { ConnStatus } from '../sync/client'
-import { EXPIRY_ICON } from './expiry'
 
 const EXPIRY_SHORT: Record<Expiry, string> = {
-  turnEnd: 'ターン終了まで',
-  oppTurnEnd: '相手ターン終了まで',
-  battle: 'バトル中',
+  turnEnd: 'このターン',
+  oppTurnEnd: '次の相手ターン',
+  battle: 'このバトル',
   permanent: 'ずっと',
 }
 
@@ -104,7 +103,7 @@ export function Toolbar({
             onClick={modExpiry.onCycle}
             title={`期限：${EXPIRY_LABEL[modExpiry.expiry]}（タップで変更）`}
           >
-            {EXPIRY_ICON[modExpiry.expiry]} {EXPIRY_SHORT[modExpiry.expiry]}
+            期限：{EXPIRY_SHORT[modExpiry.expiry]} ▾
           </button>
         )}
         <button className="btn hist-btn" onClick={onRedo} disabled={!canRedo} aria-label={next ? `進む：${next.text}をやり直す` : '進む'}>

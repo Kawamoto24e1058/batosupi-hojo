@@ -2647,3 +2647,190 @@ body.drag-opp .mat.opp [data-drop] {
   white-space: nowrap;
   flex: 0 0 auto;
 }
+.flash-panel {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.flash-fx {
+  border-color: var(--warn);
+  text-align: left;
+  white-space: normal;
+}
+.flash-fx.opp {
+  border-style: dashed;
+}
+.flash-magic {
+  color: #d9c6ff;
+  border-color: #8b72c9;
+}
+.todo.k-act.used {
+  opacity: 0.5;
+}
+.target-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+}
+.btn.target {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 10px;
+  min-height: 64px;
+  text-align: left;
+}
+.btn.target.opp {
+  border-style: dashed;
+}
+.magic-done {
+  list-style: none;
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgb(76 214 140 / 0.1);
+  color: var(--up);
+  font-size: 0.85rem;
+}
+.warn-note {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgb(255 181 71 / 0.12);
+  color: var(--warn);
+  font-size: 0.82rem;
+}
+.btn.chip.over {
+  opacity: 0.55;
+}
+.row.check {
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: 0.9rem;
+}
+
+/* ---------- BP の上げ下げ（期限をはっきり） ---------- */
+.sign-tabs {
+  display: flex;
+  flex: 1.6 1 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.sign-tabs .btn {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  min-height: 44px;
+  opacity: 0.55;
+  white-space: nowrap;
+  padding: 0 4px;
+}
+.sign-tabs .btn.on {
+  opacity: 1;
+  font-weight: 900;
+}
+.sign-tabs .btn.up.on {
+  background: rgb(76 214 140 / 0.25);
+  color: var(--up);
+}
+.sign-tabs .btn.down.on {
+  background: rgb(255 92 108 / 0.25);
+  color: var(--down);
+}
+.bp-expiry {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.expiry-opt.btn {
+  min-height: 44px;
+  padding: 2px 4px;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  white-space: normal;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+.expiry-opt.btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #06121f;
+}
+.expiry-opt small {
+  font-size: 0.68rem;
+  opacity: 0.85;
+}
+.expiry-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.bp-expiry-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--accent);
+}
+.bp-current {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0 0;
+  border-top: 1px dashed var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.bp-current li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 0 0 8px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.3);
+  font-size: 0.8rem;
+}
+.bp-current li.up b {
+  color: var(--up);
+}
+.bp-current li.down b {
+  color: var(--down);
+}
+.card-mods li small {
+  margin-left: 2px;
+  font-size: 0.5rem;
+  opacity: 0.9;
+}
+.todo-apply {
+  min-height: 36px;
+  color: #d9c6ff;
+  border-color: #8b72c9;
+}
+.chips.bulk {
+  margin-top: 6px;
+}
+.btn.chip.up.on {
+  background: var(--up);
+  color: #04140b;
+}
+.btn.chip.down.on {
+  background: var(--down);
+  color: #1a0004;
+}
+@media (max-width: 700px) {
+  .bp-expiry {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.todo {
+  display: flex;
+}
+.todo-text {
+  flex: 1 1 auto;
+}

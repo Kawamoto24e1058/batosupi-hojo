@@ -5,6 +5,8 @@ import { CoreDragProvider } from './components/CoreDrag'
 import { GuideSheet } from './components/GuideSheet'
 import { LogSheet } from './components/LogSheet'
 import { MemoSheet } from './components/MemoSheet'
+import { MagicSheet } from './components/MagicSheet'
+import { EffectSheet } from './components/EffectSheet'
 import { TodoTray } from './components/TodoTray'
 import { Mat } from './components/Mat'
 import { RoomSheet } from './components/RoomSheet'
@@ -27,6 +29,8 @@ type Panel =
   | { kind: 'room'; code?: string }
   | { kind: 'guide' }
   | { kind: 'memo'; side: Side }
+  | { kind: 'magic'; side: Side }
+  | { kind: 'effect'; side: Side; source: string }
   | null
 
 type View = 'shared' | 'display' | 'single'
@@ -180,6 +184,7 @@ export default function App() {
       onDetail={(id) => setPanel({ kind: 'spirit', side, id })}
       onAdd={(nexus) => setPanel({ kind: 'add', side, nexus })}
       onMemo={() => setPanel({ kind: 'memo', side })}
+      onMagic={() => setPanel({ kind: 'magic', side })}
     />
   )
 
@@ -206,8 +211,8 @@ export default function App() {
 
   const battle = (
     <>
-      <BattleBar game={game} evals={evals} dispatch={dispatch} />
-      <TodoTray game={game} dispatch={dispatch} />
+      <BattleBar game={game} evals={evals} dispatch={dispatch} onMagic={(side) => setPanel({ kind: 'magic', side })} />
+      <TodoTray game={game} dispatch={dispatch} onApply={(source) => setPanel({ kind: 'effect', side: tp, source })} />
     </>
   )
 
@@ -314,6 +319,20 @@ export default function App() {
             setPanel(null)
           }}
         />
+      )}
+      {panel?.kind === 'magic' && (
+        <MagicSheet
+          game={game}
+          evals={evals}
+          events={match.events.slice(0, match.cursor)}
+          side={panel.side}
+          flip={flipFor(panel.side)}
+          dispatch={dispatch}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {panel?.kind === 'effect' && (
+        <EffectSheet game={game} evals={evals} source={panel.source} side={panel.side} flip={flipFor(panel.side)} dispatch={dispatch} onClose={() => setPanel(null)} />
       )}
       {panel?.kind === 'memo' && <MemoSheet game={game} side={panel.side} dispatch={dispatch} onClose={() => setPanel(null)} />}
       {roomPanel}

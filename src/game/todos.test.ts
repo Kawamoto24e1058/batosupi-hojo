@@ -51,3 +51,49 @@ describe('やること（忘れ防止）', () => {
     expect(replay(DEFAULT_SETUP, evs).state.todos).toEqual(replay(DEFAULT_SETUP, evs).state.todos)
   })
 })
+
+describe('マジック・自分で使う効果', () => {
+  const main1: GameEvent = { type: 'nextStep', until: 'main' }
+  it('コストをリザーブからトラッシュへ払う（ソウルコアは避ける）', () => {
+    const { state, log } = replay(DEFAULT_SETUP, [main1, { type: 'useMagic', side: 'me', name: 'X', cost: 3, timing: 'main' }])
+    expect(state.players.me.reserve).toBe(1)
+    expect(state.players.me.trash).toBe(3)
+    expect(state.players.me.soul).toBe('reserve')
+    expect(log[1].text).toContain('マジック「X」')
+  })
+  it('足りないときはお知らせ', () => {
+    const { log } = replay(DEFAULT_SETUP, [main1, { type: 'useMagic', side: 'me', name: 'X', cost: 5, timing: 'main' }])
+    expect(log[1].notes.join()).toContain('足りません')
+  })
+  it('ソウルマジックはソウルコアだけで払う', () => {
+    const { state } = replay(DEFAULT_SETUP, [main1, { type: 'useMagic', side: 'me', name: 'X', cost: 4, timing: 'flash', soul: true }])
+    expect(state.players.me.soul).toBe('trash')
+    expect(state.players.me.reserve).toBe(3)
+  })
+  it('1ターンに1回の効果は使ったターンだけ使用済み', async () => {
+    const { activatable } = await import('./cards')
+    const fx = { id: 'f', kind: 'trigger' as const, on: 'flash' as const, text: 'BP+2000', minLv: 1, once: true }
+    const evs: GameEvent[] = [summon('me', 'a', [fx]), main1, { type: 'useEffect', side: 'me', id: 'a', effectId: 'f' }]
+    expect(activatable(replay(DEFAULT_SETUP, evs).state, 'flash')[0].used).toBe(true)
+    expect(activatable(replay(DEFAULT_SETUP, [...evs, { type: 'nextStep', until: 'main' }]).state, 'flash')[0].used).toBe(false)
+  })
+})
+
+describe('重疲労・期限の表示', () => {
+  it('重疲労はリフレッシュで疲労に戻る', () => {
+    const evs: GameEvent[] = [{ type: 'nextStep', until: 'main' }, summon('me', 'a'), { type: 'exhaust', side: 'me', id: 'a', state: 'heavy' }]
+    const s1 = replay(DEFAULT_SETUP, evs).state.players.me.spirits[0]
+    expect([s1.heavy, s1.exhausted]).toEqual([true, true])
+    // 自分のターン3のリフレッシュまで進める
+    const s2 = replay(DEFAULT_SETUP, [...evs, { type: 'nextStep', until: 'main' }, { type: 'nextStep', until: 'main' }]).state.players.me.spirits[0]
+    expect([s2.heavy, s2.exhausted]).toEqual([false, true])
+  })
+  it('期限は消えるターンを具体的に出す', async () => {
+    const { expiryText } = await import('./reminders')
+    const { state } = replay(DEFAULT_SETUP, [{ type: 'nextStep', until: 'main' }])
+    expect(expiryText(state, 'me', 'turnEnd').detail).toBe('ターン1（自分）のエンドで消える')
+    expect(expiryText(state, 'me', 'oppTurnEnd').detail).toBe('ターン2（相手）のエンドで消える')
+    // 相手のカードにとっての「次の相手ターン」＝次の自分のターン
+    expect(expiryText(state, 'opp', 'oppTurnEnd').detail).toBe('ターン3（自分）のエンドで消える')
+  })
+})

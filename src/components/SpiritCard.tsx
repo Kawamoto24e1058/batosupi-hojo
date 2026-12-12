@@ -36,6 +36,7 @@ export type CardMode = 'gesture' | 'dock'
 
 /** フィールドに置かれたカード。疲労すると実物と同じく横向きになる */
 export function SpiritCard({
+  turn,
   side,
   spirit,
   ev,
@@ -56,6 +57,8 @@ export function SpiritCard({
   onCore,
   onBP,
 }: {
+  /** いまのターン番号（修整の期限を「このターン」と出すため） */
+  turn: number
   side: Side
   spirit: Spirit
   ev: CardEval
@@ -206,7 +209,7 @@ export function SpiritCard({
             {spirit.mods.map((m) => (
               <li key={m.id} className={m.value >= 0 ? 'up' : 'down'}>
                 <b>{fmtSigned(m.value)}</b>
-                {EXPIRY_ICON[m.expiry]}
+                <small>{m.expiry === 'battle' ? 'バトル' : m.expiry === 'permanent' ? 'ずっと' : m.expiresAtTurn === turn ? '今ターン' : `T${m.expiresAtTurn}まで`}</small>
               </li>
             ))}
             {ev.aura.map((a, i) => (

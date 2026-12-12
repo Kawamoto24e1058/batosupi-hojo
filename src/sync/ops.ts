@@ -43,7 +43,7 @@ export type ServerMsg = { t: 'state'; match: Match | null; v: number; ack?: stri
 const EVENT_TYPES = new Set([
   'nextStep', 'endBattle', 'life', 'reserve', 'trash', 'addSpirit', 'removeSpirit', 'editSpirit',
   'addMod', 'removeMod', 'exhaust', 'memo', 'spiritCore', 'moveCore', 'configCard', 'setModExpiry', 'core',
-  'todoDone', 'todoAdd',
+  'todoDone', 'todoAdd', 'useMagic', 'useEffect',
 ])
 
 /** サーバー側で受け取る操作の最低限の形チェック（壊れたデータで全員の画面が落ちないように） */

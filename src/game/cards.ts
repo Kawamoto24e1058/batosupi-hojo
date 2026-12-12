@@ -20,7 +20,9 @@ export type Cond =
   | { t: 'soulHere' }
 
 /** 誘発のタイミング（お知らせを出すだけ） */
-export type TriggerOn = 'summon' | 'attack' | 'block' | 'destroy' | 'start' | 'end'
+/** summon〜end は自動でお知らせ。flash / main は自分で使う効果（バトル中・メインに「使う」ボタンを出す） */
+export type TriggerOn = 'summon' | 'attack' | 'block' | 'destroy' | 'start' | 'end' | 'flash' | 'main'
+export const ACTIVATED: TriggerOn[] = ['flash', 'main']
 
 /** BP修整の対象：このカード／自分のスピリットすべて／相手のスピリットすべて */
 export type EffectTarget = 'self' | 'mine' | 'theirs'
@@ -29,6 +31,8 @@ interface EffectBase {
   id: string
   /** この Lv 以上で発揮（「Lv2・Lv3」なら 2） */
   minLv: number
+  /** 1ターンに1回（12-3-1） */
+  once?: boolean
 }
 export type CardEffect =
   | (EffectBase & { kind: 'bp'; cond: Cond; target: EffectTarget; value: number })
@@ -66,6 +70,8 @@ export const TRIGGER_LABEL: Record<TriggerOn, string> = {
   destroy: '破壊時',
   start: '自分のターン開始時',
   end: '自分のエンドステップ',
+  flash: '【フラッシュ】で使う',
+  main: '【メイン】で使う',
 }
 
 export function condLabel(c: Cond): string {
@@ -99,7 +105,7 @@ export const TARGET_LABEL: Record<EffectTarget, string> = {
 
 export function effectLabel(e: CardEffect): string {
   const lv = e.minLv > 1 ? `Lv${e.minLv}〜 ` : ''
-  if (e.kind === 'trigger') return `${lv}『${TRIGGER_LABEL[e.on]}』${e.text}`
+  if (e.kind === 'trigger') return `${lv}${e.once ? '【1ターンに1回】' : ''}『${TRIGGER_LABEL[e.on]}』${e.text}`
   const cond = e.cond.t === 'always' ? '' : `【${condLabel(e.cond)}】`
   if (e.kind === 'note') return `${lv}${cond}${e.text}`
   const v = e.value >= 0 ? `+${e.value}` : `−${Math.abs(e.value)}`
@@ -251,5 +257,22 @@ export function effectChangeNotes(before: GameState, after: GameState, nameOfSid
 export function triggerNotes(g: GameState, side: Side, card: Spirit, on: TriggerOn): string[] {
   return (card.effects ?? [])
     .filter((e) => e.kind === 'trigger' && e.on === on && lvOf(card, g.setup.coreEnabled) >= e.minLv)
-    .map((e) => `🔔『${TRIGGER_LABEL[on]}』${g.setup.names[side]}「${card.name}」：${e.kind === 'trigger' ? e.text : ''}`)
+    .map((e) => `🔔『${TRIGGER_LABEL[on]}』${g.setup.names[side]}「${card.name}」：${e.kind === 'trigger' ? e.text : ''}${e.once ? '（1ターンに1回）' : ''}`)
+}
+
+/** 自分で使う効果（【フラッシュ】／【メイン】）で、いま使えるもの。1ターンに1回で使用済みのものは used=true */
+export interface Activatable {
+  side: Side
+  card: Spirit
+  effect: Extract<CardEffect, { kind: 'trigger' }>
+  used: boolean
+}
+export function activatable(g: GameState, on: 'flash' | 'main', sides: Side[] = ['me', 'opp']): Activatable[] {
+  const out: Activatable[] = []
+  for (const side of sides)
+    for (const card of g.players[side].spirits)
+      for (const e of card.effects ?? [])
+        if (e.kind === 'trigger' && e.on === on && lvOf(card, g.setup.coreEnabled) >= e.minLv)
+          out.push({ side, card, effect: e, used: !!e.once && card.used?.[e.id] === g.turn })
+  return out
 }

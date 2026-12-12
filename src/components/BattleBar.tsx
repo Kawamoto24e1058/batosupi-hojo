@@ -1,4 +1,4 @@
-import { cardKey, type CardEval } from '../game/cards'
+import { activatable, cardKey, type CardEval } from '../game/cards'
 import { nameOf, other, type GameEvent, type GameState, type Side } from '../game/model'
 
 /** 公式ルールマニュアル「バトルの手順」❶〜❼。いまどこかを示す */
@@ -19,6 +19,35 @@ function BattleFlow({ at, hint }: { at: number; hint: string }) {
   )
 }
 
+/** フラッシュタイミングに使えるもの：カードの【フラッシュ】効果と、マジック */
+function FlashPanel({ game, dispatch, onMagic }: { game: GameState; dispatch: (e: GameEvent) => void; onMagic: (side: Side) => void }) {
+  const def = other(game.battle!.attacker.side)
+  // 防御側から使う（公式ルールマニュアル「フラッシュの使用ルール」）
+  const order: Side[] = [def, other(def)]
+  const list = activatable(game, 'flash', order)
+  return (
+    <div className="flash-panel">
+      {list.map((a) => (
+        <button
+          key={`${a.side}${a.card.id}${a.effect.id}`}
+          className={`btn sm flash-fx ${a.side}`}
+          disabled={a.used}
+          onClick={() => dispatch({ type: 'useEffect', side: a.side, id: a.card.id, effectId: a.effect.id })}
+          title={a.used ? 'このターンは使用済み（1ターンに1回）' : '使ったら押す'}
+        >
+          ⚡{nameOf(game.setup, a.side)}「{a.card.name}」{a.effect.text}
+          {a.used ? '（使用済み）' : a.effect.once ? '（1ターンに1回）' : ''}
+        </button>
+      ))}
+      {order.map((sd) => (
+        <button key={sd} className="btn sm flash-magic" onClick={() => onMagic(sd)}>
+          🪄 {nameOf(game.setup, sd)}がマジック
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /**
  * 進行中のバトル。アタック（上スワイプ）で表示し、ブロックされたら BP を比べて結果をワンタップで反映する。
  * ライフが0になったときの表示もここに出す。
@@ -27,10 +56,12 @@ export function BattleBar({
   game,
   evals,
   dispatch,
+  onMagic,
 }: {
   game: GameState
   evals: Map<string, CardEval>
   dispatch: (e: GameEvent) => void
+  onMagic: (side: Side) => void
 }) {
   const loser = (['me', 'opp'] as Side[]).find((sd) => game.players[sd].life === 0)
   const b = game.battle
@@ -64,6 +95,7 @@ export function BattleBar({
           </span>
         </div>
         <BattleFlow at={1} hint="フラッシュは防御側から交互に（両者パスで終了）→ ブロックは相手のスピリットを上スワイプ" />
+        <FlashPanel game={game} dispatch={dispatch} onMagic={onMagic} />
         <div className="battle-actions">
           <button className="btn danger" onClick={() => dispatch({ type: 'endBattle', damage: { side: def, n } })}>
             {nameOf(game.setup, def)}のライフ −{n}
@@ -99,6 +131,7 @@ export function BattleBar({
         </span>
       </div>
       <BattleFlow at={3} hint="ブロック時効果 → フラッシュ（防御側から交互）→ BPの低い方を破壊（同じなら両方）" />
+      <FlashPanel game={game} dispatch={dispatch} onMagic={onMagic} />
       <div className="battle-actions">
         <button className="btn primary" onClick={() => dispatch({ type: 'endBattle', destroy })}>
           {result}して終了

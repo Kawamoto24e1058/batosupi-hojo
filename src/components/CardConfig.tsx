@@ -186,6 +186,7 @@ function EffectForm({ nexus, onAdd }: { nexus: boolean; onAdd: (e: CardEffect) =
   const [sign, setSign] = useState<1 | -1>(1)
   const [text, setText] = useState('')
   const [on, setOn] = useState<TriggerOn>('attack')
+  const [once, setOnce] = useState(false)
 
   const cond = (needsN(condT) ? { t: condT, n } : { t: condT }) as Cond
   const add = () => {
@@ -199,7 +200,7 @@ function EffectForm({ nexus, onAdd }: { nexus: boolean; onAdd: (e: CardEffect) =
       onAdd({ id, kind, minLv, cond, text: text.trim() })
     } else {
       if (!text.trim()) return
-      onAdd({ id, kind, minLv, on, text: text.trim() })
+      onAdd({ id, kind, minLv, on, text: text.trim(), ...(once ? { once } : {}) })
     }
     setText('')
   }
@@ -211,7 +212,7 @@ function EffectForm({ nexus, onAdd }: { nexus: boolean; onAdd: (e: CardEffect) =
           [
             ['note', '表示（軽減+1 など）'],
             ['bp', 'BP修整'],
-            ['trigger', 'お知らせ（〜時）'],
+            ['trigger', 'お知らせ・使う効果'],
           ] as const
         ).map(([k, l]) => (
           <button key={k} className={`btn seg-item ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)}>
@@ -295,6 +296,12 @@ function EffectForm({ nexus, onAdd }: { nexus: boolean; onAdd: (e: CardEffect) =
           </>
         )}
       </div>
+      {kind === 'trigger' && (
+        <label className="row check">
+          <input type="checkbox" checked={once} onChange={(e) => setOnce(e.target.checked)} />
+          【1ターンに1回】<span className="muted small">（使ったら「使用済み」になり、次のターンに戻ります）</span>
+        </label>
+      )}
       {kind !== 'bp' && (
         <input
           className="input"
