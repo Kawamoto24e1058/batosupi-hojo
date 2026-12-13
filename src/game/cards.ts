@@ -23,6 +23,8 @@ export type Cond =
 /** summon〜end は自動でお知らせ。flash / main は自分で使う効果（バトル中・メインに「使う」ボタンを出す） */
 export type TriggerOn = 'summon' | 'attack' | 'block' | 'destroy' | 'start' | 'end' | 'flash' | 'main'
 export const ACTIVATED: TriggerOn[] = ['flash', 'main']
+/** 内容を書かずに登録したときの文言 */
+export const triggerDefaultText = (on: TriggerOn) => (on === 'flash' ? 'フラッシュ効果' : on === 'main' ? 'メイン効果' : '効果を確認')
 
 /** BP修整の対象：このカード／自分のスピリットすべて／相手のスピリットすべて */
 export type EffectTarget = 'self' | 'mine' | 'theirs'

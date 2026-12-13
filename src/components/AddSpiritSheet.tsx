@@ -60,21 +60,37 @@ export function AddSpiritSheet({
   const [cores, setCores] = useState(nexus ? 0 : Math.min(1, reserve))
   const [manage, setManage] = useState(false)
   const [color, setColor] = useState<CardColor | undefined>(undefined)
-  const cards = myCards.filter((c) => (c.def.kind === 'nexus') === nexus)
+  const q = name.trim()
+  const all = myCards.filter((c) => (c.def.kind === 'nexus') === nexus)
+  // 名前を入れると、覚えているカードをしぼり込む
+  const cards = q ? all.filter((c) => c.name.includes(q)) : all
+  // 同じ名前を覚えていれば、その設定（Lv・効果・色）を引き継ぐ
+  const known = q ? all.find((c) => c.name === q) : undefined
 
   const add = (baseBP: number) => {
+    const base = known ? { ...known.def } : nexus ? { kind: 'nexus' as const } : undefined
     onAdd({
-      name: name.trim() || (nexus ? 'ネクサス' : undefined),
+      name: q || (nexus ? 'ネクサス' : undefined),
       baseBP,
       cost: coreEnabled ? cost : 0,
       cores: coreEnabled ? cores : 0,
-      card: nexus || color ? { ...(nexus ? { kind: 'nexus' as const } : {}), ...(color ? { color } : {}) } : undefined,
+      card: base || color ? { ...base, ...(color ? { color } : {}) } : undefined,
     })
     onClose()
   }
 
   return (
     <Sheet title={title} onClose={onClose} flip={flip}>
+      <section className="compact">
+        <input
+          className="input"
+          placeholder={nexus ? '名前（省略可）' : '名前（省略可・覚えたカードを検索）'}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          aria-label="名前"
+        />
+        {known && <p className="learn-note">✓ 覚えている「{known.name}」の設定（Lv・効果・色など）で出します</p>}
+      </section>
       {cards.length > 0 && (
         <section>
           <h3 className="row spread">
@@ -158,10 +174,6 @@ export function AddSpiritSheet({
         </section>
       )}
 
-      <section>
-        <h3>名前（省略可）</h3>
-        <input className="input" placeholder={nexus ? 'ネクサス' : '例 ○○ドラゴン'} value={name} onChange={(e) => setName(e.target.value)} aria-label="名前" />
-      </section>
       <p className="muted small">コストはリザーブからトラッシュへ、コアはリザーブからカードへ移します。次からはフィールドの「すぐ出す」から1タップで出せます。</p>
     </Sheet>
   )

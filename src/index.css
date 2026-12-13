@@ -2834,3 +2834,14 @@ body.drag-opp .mat.opp [data-drop] {
 .todo-text {
   flex: 1 1 auto;
 }
+.learn-note {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  color: var(--up);
+}
+.tmpl-chips {
+  margin-bottom: 6px;
+}
+.tmpl-chips .btn.chip {
+  font-size: 0.78rem;
+}

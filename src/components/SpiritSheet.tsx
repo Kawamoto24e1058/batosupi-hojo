@@ -20,7 +20,7 @@ export function SpiritSheet({
   flip,
   dispatch,
   setExpiry,
-  onSave,
+  learns,
   onClose,
 }: {
   side: Side
@@ -32,10 +32,9 @@ export function SpiritSheet({
   flip: boolean
   dispatch: (e: GameEvent) => void
   setExpiry: (e: Expiry) => void
-  onSave: () => void
+  learns: boolean
   onClose: () => void
 }) {
-  const [saved, setSaved] = useState(false)
   const nexus = spirit.kind === 'nexus'
   const [custom, setCustom] = useState('')
   const [memo, setMemo] = useState(spirit.memo)
@@ -218,12 +217,8 @@ export function SpiritSheet({
         spirit={spirit}
         ev={ev}
         coreEnabled={coreEnabled}
-        saved={saved}
+        learns={learns}
         onChange={(def: CardDef) => dispatch({ type: 'configCard', side, id, def })}
-        onSave={() => {
-          onSave()
-          setSaved(true)
-        }}
       />
 
       <section>

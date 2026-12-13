@@ -27,7 +27,7 @@ export function quickLabel(spec: SummonSpec): { label: string; sub: string } {
   const nexus = spec.card?.kind === 'nexus'
   return {
     label: spec.name ?? (nexus ? 'ネクサス' : `BP${spec.baseBP}`),
-    sub: [spec.cost > 0 ? `コスト${spec.cost}` : '', `●${spec.cores}`].filter(Boolean).join(' '),
+    sub: [spec.name && !nexus ? `BP${spec.baseBP}` : '', spec.cost > 0 ? `コスト${spec.cost}` : '', `●${spec.cores}`].filter(Boolean).join(' '),
   }
 }
 

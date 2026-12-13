@@ -20,6 +20,7 @@ import { nameOf, other, turnPlayerOf, type Expiry, type Side } from './game/mode
 import { useMediaQuery, useWakeLock } from './hooks'
 import { normalizeCode } from './sync/client'
 import { newId, useStore } from './store'
+import { learnCards } from './game/learn'
 
 type Panel =
   | { kind: 'spirit'; side: Side; id: string }
@@ -59,6 +60,16 @@ export default function App() {
   const evals = useMemo(() => (game ? evaluate(game) : new Map()), [game])
   // 初めて対戦画面を開いたら操作ガイドを出す
   const showGuide = !!game && !prefs.guideSeen && prefs.controls === 'gesture' && !panel
+
+  // 名前を付けて設定したカードを、マイカードに自動で覚える（自分側のカードだけ）
+  const ownSide: Side = room?.seat === 'opp' ? 'opp' : 'me'
+  const ownSpirits = game?.players[ownSide].spirits
+  useEffect(() => {
+    if (!ownSpirits) return
+    const next = learnCards(prefs.myCards, ownSpirits, newId)
+    if (next) store.setPrefs({ myCards: next })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ownSpirits])
 
   // 共有リンクのパラメーターは一度読んだら URL から消す
   useEffect(() => {
@@ -240,29 +251,7 @@ export default function App() {
           side={panel.side}
           spirit={openSpirit}
           ev={evals.get(cardKey(panel.side, openSpirit.id))!}
-          onSave={() =>
-            store.setPrefs({
-              myCards: [
-                ...prefs.myCards.filter((c) => c.name !== openSpirit.name),
-                {
-                  id: newId(),
-                  name: openSpirit.name,
-                  baseBP: openSpirit.baseBP,
-                  def: {
-                    kind: openSpirit.kind,
-                    cost: openSpirit.cost,
-                    lvCosts: openSpirit.lvCosts,
-                    lvBPs: openSpirit.lvBPs,
-                    noDeplete: openSpirit.noDeplete,
-                    effects: openSpirit.effects,
-                    color: openSpirit.color,
-                    symbols: openSpirit.symbols,
-                    shinkaiho: openSpirit.shinkaiho,
-                  },
-                },
-              ],
-            })
-          }
+          learns={panel.side === ownSide}
           coreEnabled={coreEnabled}
           reserve={game.players[panel.side].reserve}
           expiry={prefs.lastExpiry}

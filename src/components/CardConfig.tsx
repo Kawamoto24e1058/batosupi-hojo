@@ -14,6 +14,8 @@ import {
 import type { Spirit } from '../game/model'
 import { newId } from '../store'
 import { ColorChips } from './ColorChips'
+import { isDefaultName } from '../game/learn'
+import { triggerDefaultText } from '../game/cards'
 
 const nums = (t: string) =>
   t
@@ -30,15 +32,14 @@ export function CardConfig({
   ev,
   coreEnabled,
   onChange,
-  onSave,
-  saved,
+  learns,
 }: {
   spirit: Spirit
   ev: CardEval
   coreEnabled: boolean
   onChange: (def: CardDef) => void
-  onSave: () => void
-  saved: boolean
+  /** 自分のカード：名前があれば設定を自動でマイカードに覚える */
+  learns: boolean
 }) {
   const nexus = spirit.kind === 'nexus'
   const [costs, setCosts] = useState((spirit.lvCosts ?? []).join(', '))
@@ -167,11 +168,13 @@ export function CardConfig({
         <EffectForm nexus={nexus} onAdd={(e) => onChange({ effects: [...effects, e] })} />
       </section>
 
-      <section>
-        <button className="btn" onClick={onSave}>
-          {saved ? '✓ マイカードに保存しました' : 'この設定をマイカードに保存（次から召喚画面で選べます）'}
-        </button>
-      </section>
+      {learns && (
+        <p className="learn-note">
+          {isDefaultName(spirit.name)
+            ? '名前を付けると、この設定（Lv・効果・色など）を自動で覚え、次からは召喚画面の「マイカード」から1タップで出せます。'
+            : `✓ 「${spirit.name}」の設定は自動で覚えています（次からマイカードに出ます）`}
+        </p>
+      )}
     </>
   )
 }
@@ -199,14 +202,42 @@ function EffectForm({ nexus, onAdd }: { nexus: boolean; onAdd: (e: CardEffect) =
       if (!text.trim()) return
       onAdd({ id, kind, minLv, cond, text: text.trim() })
     } else {
-      if (!text.trim()) return
-      onAdd({ id, kind, minLv, on, text: text.trim(), ...(once ? { once } : {}) })
+      // 内容は省略可（「アタック時の効果」としてお知らせ）
+      onAdd({ id, kind, minLv, on, text: text.trim() || triggerDefaultText(on), ...(once ? { once } : {}) })
     }
     setText('')
   }
 
+  // よくある形を1タップで登録（カードの文面ではなく、効果の「形」だけ）。Lv は上の選択を使う
+  const T = (on: TriggerOn, extra: Partial<{ once: boolean }> = {}): CardEffect => ({ id: newId(), kind: 'trigger', minLv, on, text: triggerDefaultText(on), ...extra })
+  const templates: { label: string; make: () => CardEffect }[] = [
+    { label: nexus ? '『配置時』' : '『召喚時』', make: () => T('summon') },
+    ...(nexus
+      ? []
+      : [
+          { label: '『アタック時』', make: () => T('attack') },
+          { label: '『ブロック時』', make: () => T('block') },
+          { label: '『破壊時』', make: () => T('destroy') },
+        ]),
+    { label: '【フラッシュ】1ターンに1回', make: () => T('flash', { once: true }) },
+    { label: '【メイン】で使う', make: () => T('main') },
+    { label: '自分のスピリット全体 BP+1000', make: () => ({ id: newId(), kind: 'bp', minLv, cond: { t: 'always' }, target: 'mine', value: 1000 }) },
+    { label: '相手のスピリット全体 BP−1000', make: () => ({ id: newId(), kind: 'bp', minLv, cond: { t: 'always' }, target: 'theirs', value: -1000 }) },
+    ...(nexus ? [] : [{ label: '自分のターン中 BP+1000', make: (): CardEffect => ({ id: newId(), kind: 'bp', minLv, cond: { t: 'myTurn' }, target: 'self', value: 1000 }) }]),
+    { label: 'ライフ2以下で 軽減+1', make: () => ({ id: newId(), kind: 'note', minLv, cond: { t: 'myLifeLe', n: 2 }, text: '軽減+1' }) },
+    { label: 'シンボル+1', make: () => ({ id: newId(), kind: 'note', minLv, cond: { t: 'always' }, text: 'シンボル+1' }) },
+  ]
+
   return (
     <div className="eff-form">
+      <div className="chips tmpl-chips" role="group" aria-label="よくある形">
+        {templates.map((t) => (
+          <button key={t.label} className="btn chip" onClick={() => onAdd(t.make())}>
+            ＋{t.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">よくある形は押すだけで登録（Lvは下の選択を使います）。内容や値を変えたいときは下で細かく作れます。</p>
       <div className="seg">
         {(
           [
@@ -306,7 +337,7 @@ function EffectForm({ nexus, onAdd }: { nexus: boolean; onAdd: (e: CardEffect) =
         <input
           className="input"
           maxLength={40}
-          placeholder={kind === 'note' ? '例 軽減+1／シンボル+1／ブロックされない' : '例 1枚ドロー／BP3000以下を破壊'}
+          placeholder={kind === 'note' ? '例 軽減+1／シンボル+1／ブロックされない' : '短いメモ（省略可） 例 1枚ドロー／BP3000以下を破壊'}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
