@@ -6,6 +6,7 @@ import { GuideSheet } from './components/GuideSheet'
 import { LogSheet } from './components/LogSheet'
 import { MemoSheet } from './components/MemoSheet'
 import { MagicSheet } from './components/MagicSheet'
+import { MyCardsTransfer } from './components/MyCardsTransfer'
 import { EffectSheet } from './components/EffectSheet'
 import { TodoTray } from './components/TodoTray'
 import { Mat } from './components/Mat'
@@ -107,6 +108,10 @@ export default function App() {
       <>
         <SetupScreen onStart={store.startMatch} onRoom={() => setPanel({ kind: 'room' })} />
         {room && <p className="setup-room">ルーム {room.code} に参加中：だれかが対戦を開始すると全員の画面に表示されます</p>}
+        <details className="setup-cards">
+          <summary>マイカード（{prefs.myCards.length}件）を別の端末とやりとり</summary>
+          <MyCardsTransfer cards={prefs.myCards} onImport={(cards) => store.setPrefs({ myCards: mergeCards(prefs.myCards, cards) })} />
+        </details>
       {roomPanel}
       </>
     )

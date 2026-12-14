@@ -2898,3 +2898,17 @@ body.drag-opp .mat.opp [data-drop] {
   font-size: 0.7rem;
   word-break: break-all;
 }
+.setup-cards {
+  max-width: 560px;
+  margin: 8px auto 24px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.setup-cards summary {
+  cursor: pointer;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+}

@@ -97,3 +97,46 @@ describe('重疲労・期限の表示', () => {
     expect(expiryText(state, 'opp', 'oppTurnEnd').detail).toBe('ターン3（自分）のエンドで消える')
   })
 })
+
+describe('お知らせのタイミング（追加分）', () => {
+  const fx = (on: string, extra = {}) => ({ id: on, kind: 'trigger' as const, on: on as never, text: on, minLv: 1, ...extra })
+  const setup: GameEvent[] = [
+    summon('me', 'a', [fx('exhaust'), fx('refresh'), fx('battleEnd'), fx('destroyedByOpp')]),
+    summon('opp', 'b'),
+    ...toTurn3,
+    { type: 'nextStep', until: 'attack' },
+    { type: 'exhaust', side: 'me', id: 'a', state: 'exhausted', reason: 'attack' },
+  ]
+  it('アタックで疲労したとき、バトル終了時がお知らせになる', () => {
+    const { log } = replay(DEFAULT_SETUP, [...setup, { type: 'endBattle' }])
+    expect(log.at(-2)!.notes.join()).toContain('疲労したとき')
+    expect(log.at(-1)!.notes.join()).toContain('バトル終了時')
+  })
+  it('BPで負けて破壊されると「相手によって破壊されたとき」も出る', () => {
+    const { log } = replay(DEFAULT_SETUP, [...setup, { type: 'endBattle', destroy: [{ side: 'me', id: 'a' }] }])
+    expect(log.at(-1)!.notes.join()).toContain('相手によって破壊されたとき')
+  })
+  it('自分の効果で破壊したときは出ない、相手の効果なら出る', () => {
+    const base: GameEvent[] = [summon('me', 'a', [fx('destroyedByOpp')])]
+    expect(replay(DEFAULT_SETUP, [...base, { type: 'removeSpirit', side: 'me', id: 'a', by: 'me' }]).log.at(-1)!.notes.join()).not.toContain('相手によって')
+    expect(replay(DEFAULT_SETUP, [...base, { type: 'removeSpirit', side: 'me', id: 'a', by: 'opp' }]).log.at(-1)!.notes.join()).toContain('相手によって')
+  })
+  it('リフレッシュで回復したときが出る', () => {
+    const { log } = replay(DEFAULT_SETUP, [...setup, { type: 'endBattle' }, { type: 'nextStep', until: 'main' }, { type: 'nextStep', until: 'main' }])
+    expect(log.at(-1)!.notes.join()).toContain('回復したとき')
+  })
+  it('1バトルに1回は次のバトルで使える', async () => {
+    const { activatable } = await import('./cards')
+    const evs: GameEvent[] = [
+      summon('me', 'c', [fx('flash', { oncePerBattle: true })]),
+      summon('me', 'd'),
+      ...toTurn3,
+      { type: 'nextStep', until: 'attack' },
+      { type: 'exhaust', side: 'me', id: 'd', state: 'exhausted', reason: 'attack' },
+      { type: 'useEffect', side: 'me', id: 'c', effectId: 'flash' },
+    ]
+    expect(activatable(replay(DEFAULT_SETUP, evs).state, 'flash')[0].used).toBe(true)
+    const next: GameEvent[] = [...evs, { type: 'endBattle' }, { type: 'exhaust', side: 'me', id: 'c', state: 'exhausted', reason: 'attack' }]
+    expect(activatable(replay(DEFAULT_SETUP, next).state, 'flash')[0].used).toBe(false)
+  })
+})

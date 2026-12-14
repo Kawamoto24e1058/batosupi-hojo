@@ -88,7 +88,7 @@ export function EffectSheet({
         return `${who} BP${value > 0 ? '+' : '−'}${Math.abs(value)}`
       }
       case 'destroy':
-        dispatch({ type: 'removeSpirit', side: t.side, id: t.id })
+        dispatch({ type: 'removeSpirit', side: t.side, id: t.id, by: side })
         return `${who}を破壊`
       case 'bounce':
         dispatch({ type: 'removeSpirit', side: t.side, id: t.id, reason: 'bounce' })

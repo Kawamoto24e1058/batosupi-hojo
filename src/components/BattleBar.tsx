@@ -36,7 +36,7 @@ function FlashPanel({ game, dispatch, onMagic }: { game: GameState; dispatch: (e
           title={a.used ? 'このターンは使用済み（1ターンに1回）' : '使ったら押す'}
         >
           ⚡{nameOf(game.setup, a.side)}「{a.card.name}」{a.effect.text}
-          {a.used ? '（使用済み）' : a.effect.once ? '（1ターンに1回）' : ''}
+          {a.used ? '（使用済み）' : a.effect.once ? '（1ターンに1回）' : a.effect.oncePerBattle ? '（1バトルに1回）' : ''}
         </button>
       ))}
       {order.map((sd) => (

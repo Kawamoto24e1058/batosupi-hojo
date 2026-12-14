@@ -187,6 +187,7 @@ function EffectForm({ nexus, onAdd }: { nexus: boolean; onAdd: (e: CardEffect) =
   const [text, setText] = useState('')
   const [on, setOn] = useState<TriggerOn>('attack')
   const [once, setOnce] = useState(false)
+  const [onceB, setOnceB] = useState(false)
 
   const cond = (needsN(condT) ? { t: condT, n } : { t: condT }) as Cond
   const add = () => {
@@ -200,7 +201,7 @@ function EffectForm({ nexus, onAdd }: { nexus: boolean; onAdd: (e: CardEffect) =
       onAdd({ id, kind, minLv, cond, text: text.trim() })
     } else {
       // 内容は省略可（「アタック時の効果」としてお知らせ）
-      onAdd({ id, kind, minLv, on, text: text.trim() || triggerDefaultText(on), ...(once ? { once } : {}) })
+      onAdd({ id, kind, minLv, on, text: text.trim() || triggerDefaultText(on), ...(once ? { once } : {}), ...(onceB ? { oncePerBattle: true } : {}) })
     }
     setText('')
   }
@@ -215,6 +216,7 @@ function EffectForm({ nexus, onAdd }: { nexus: boolean; onAdd: (e: CardEffect) =
           { label: '『アタック時』', make: () => T('attack') },
           { label: '『ブロック時』', make: () => T('block') },
           { label: '『破壊時』', make: () => T('destroy') },
+          { label: '『バトル終了時』', make: () => T('battleEnd') },
         ]),
     { label: '【フラッシュ】1ターンに1回', make: () => T('flash', { once: true }) },
     { label: '【メイン】で使う', make: () => T('main') },
@@ -330,6 +332,12 @@ function EffectForm({ nexus, onAdd }: { nexus: boolean; onAdd: (e: CardEffect) =
           【1ターンに1回】<span className="muted small">（使ったら「使用済み」になり、次のターンに戻ります）</span>
         </label>
       )}
+      {kind === 'trigger' && (
+        <label className="row check">
+          <input type="checkbox" checked={onceB} onChange={(e) => setOnceB(e.target.checked)} />
+          【1バトルに1回】<span className="muted small">（バトルが変われば、また使えます）</span>
+        </label>
+      )}
       {kind !== 'bp' && (
         <input
           className="input"
@@ -427,6 +435,11 @@ function EffectRow({
         {e.kind === 'trigger' && (
           <button className={`btn sm ${e.once ? 'on' : ''}`} onClick={() => onChange({ ...e, once: !e.once || undefined })}>
             1ターンに1回{e.once ? '✓' : ''}
+          </button>
+        )}
+        {e.kind === 'trigger' && (
+          <button className={`btn sm ${e.oncePerBattle ? 'on' : ''}`} onClick={() => onChange({ ...e, oncePerBattle: !e.oncePerBattle || undefined })}>
+            1バトルに1回{e.oncePerBattle ? '✓' : ''}
           </button>
         )}
         {e.kind !== 'bp' && !editing && (

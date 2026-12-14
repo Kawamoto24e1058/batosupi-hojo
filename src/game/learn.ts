@@ -69,14 +69,14 @@ export function exportCards(cards: LearnedCard[]): string {
 const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 const isNumArr = (v: unknown) => Array.isArray(v) && v.length <= 10 && v.every(isNum)
 const COLORS = ['red', 'purple', 'green', 'white', 'yellow', 'blue']
-const TRIGGERS = ['summon', 'attack', 'block', 'destroy', 'start', 'end', 'flash', 'main']
+const TRIGGERS = ['summon', 'attack', 'block', 'destroy', 'destroyedByOpp', 'exhaust', 'refresh', 'battleEnd', 'start', 'end', 'flash', 'main']
 const CONDS = ['always', 'myLifeLe', 'oppLifeLe', 'myTurn', 'oppTurn', 'mySpiritsGe', 'exhausted', 'ready', 'soulHere']
 
 function cleanEffect(e: unknown): CardDef['effects'] extends (infer T)[] | undefined ? T | null : never {
   if (!e || typeof e !== 'object') return null
   const o = e as Record<string, unknown>
   if (typeof o.id !== 'string' || !isNum(o.minLv)) return null
-  const base = { id: o.id.slice(0, 40), minLv: Math.max(1, Math.min(5, o.minLv as number)), ...(o.once === true ? { once: true } : {}) }
+  const base = { id: o.id.slice(0, 40), minLv: Math.max(1, Math.min(5, o.minLv as number)), ...(o.once === true ? { once: true } : {}), ...(o.oncePerBattle === true ? { oncePerBattle: true } : {}) }
   const text = typeof o.text === 'string' ? o.text.slice(0, 40) : ''
   const cond = o.cond as Record<string, unknown> | undefined
   const okCond = !!cond && typeof cond.t === 'string' && CONDS.includes(cond.t) && (cond.n === undefined || isNum(cond.n))

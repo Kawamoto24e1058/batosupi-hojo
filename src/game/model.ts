@@ -38,6 +38,8 @@ export interface Spirit extends CardDef {
   soul?: boolean
   /** 自分で使う効果を最後に使ったターン（1ターンに1回の判定） */
   used?: Record<string, number>
+  /** 自分で使う効果を最後に使ったバトルの番号（1バトルに1回の判定） */
+  usedBattle?: Record<string, number>
 }
 
 export interface PlayerState {
@@ -96,6 +98,8 @@ export interface GameState {
   todos?: Todo[]
   /** やることの通し番号（リプレイで同じIDになるよう状態に持つ） */
   todoSeq?: number
+  /** アタックのたびに増えるバトルの通し番号 */
+  battleNo?: number
 }
 
 export type GameEvent =
@@ -110,7 +114,7 @@ export type GameEvent =
   /** cost：召喚・配置コスト（リザーブからトラッシュへ払う）。払ってから cores 個をカードに置く */
   | { type: 'addSpirit'; side: Side; id: string; name: string; baseBP: number; cores: number; cost?: number; card?: CardDef }
   /** reason なし＝破壊／bounce＝手札・デッキへ／deplete＝消滅（コア不足） */
-  | { type: 'removeSpirit'; side: Side; id: string; reason?: 'bounce' | 'deplete' }
+  | { type: 'removeSpirit'; side: Side; id: string; reason?: 'bounce' | 'deplete'; by?: Side }
   | { type: 'configCard'; side: Side; id: string; def: CardDef }
   | { type: 'setModExpiry'; side: Side; id: string; modId: string; expiry: Expiry }
   /**
@@ -180,6 +184,14 @@ function leaveField(state: GameState, side: Side, id: string): GameState {
 function loseLife(state: GameState, side: Side, n: number): GameState {
   if (!state.setup.coreEnabled) return mapPlayer(state, side, (p) => ({ ...p, life: clamp0(p.life - n) }))
   return mv(state, side, 'life', 'reserve', n).state
+}
+
+/** バトル終了時（アタックしたスピリット・ブロックしたスピリット） */
+function battleEndTriggers(state: GameState, notes: string[]) {
+  const b = state.battle
+  if (!b) return
+  triggers(state, b.attacker.side, [b.attacker.id], 'battleEnd', notes)
+  if (b.blocker) triggers(state, b.blocker.side, [b.blocker.id], 'battleEnd', notes)
 }
 
 function triggers(state: GameState, side: Side, ids: string[] | 'all', on: TriggerOn, notes: string[]) {
@@ -254,6 +266,8 @@ function enterStep(state: GameState, notes: string[]): GameState {
       const p0 = state.players[tp]
       const who = nameOf(state.setup, tp)
       if (p0.spirits.some((s) => s.exhausted)) notes.push(`${who}のスピリットを回復`)
+      // 回復したとき（重疲労→疲労でも発揮・マニュアル HEAVY EXHAUST）
+      triggers(state, tp, p0.spirits.filter((s) => s.exhausted).map((s) => s.id), 'refresh', notes)
       if (p0.spirits.some((s) => s.heavy)) notes.push(`重疲労のスピリットは疲労状態へ`)
       if (coreEnabled && p0.trash > 0) notes.push(`${who}のトラッシュのコア ${p0.trash} 個をリザーブへ`)
       const refreshed = mv(state, tp, 'trash', 'reserve', p0.trash).state
@@ -284,8 +298,10 @@ function advanceOnce(state: GameState, notes: string[]): GameState {
   const steps = stepsForTurn(state.setup.format, state.turn)
   const i = steps.indexOf(state.step)
   let next: GameState
-  if (state.step === 'attack')
+  if (state.step === 'attack') {
+    if (state.battle) battleEndTriggers(state, notes)
     next = { ...dropMods(state, (m) => m.expiry === 'battle', notes, 'バトル終了で消えました'), battle: null }
+  }
   else next = state
   if (i < steps.length - 1) {
     next = { ...next, step: steps[i + 1] }
@@ -372,10 +388,13 @@ function applyOne(state: GameState, ev: GameEvent): ApplyResult {
     }
     case 'endBattle': {
       let next = s
+      battleEndTriggers(s, notes)
       for (const d of ev.destroy ?? []) {
         const sp = next.players[d.side].spirits.find((x) => x.id === d.id)
         if (!sp) continue
         notes.push(...triggerNotes(next, d.side, sp, 'destroy'))
+        // BPの比べ合いで負けた＝相手によって破壊された（12-2-1-12-1）
+        notes.push(...triggerNotes(next, d.side, sp, 'destroyedByOpp'))
         next = leaveField(next, d.side, d.id)
       }
       if (ev.damage) next = loseLife(next, ev.damage.side, ev.damage.n)
@@ -449,7 +468,11 @@ function applyOne(state: GameState, ev: GameEvent): ApplyResult {
     }
     case 'useEffect':
       return {
-        state: mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, used: { ...sp.used, [ev.effectId]: s.turn } })),
+        state: mapSpirit(s, ev.side, ev.id, (sp) => ({
+          ...sp,
+          used: { ...sp.used, [ev.effectId]: s.turn },
+          ...(s.battle ? { usedBattle: { ...sp.usedBattle, [ev.effectId]: s.battleNo ?? 0 } } : {}),
+        })),
         notes,
       }
     case 'todoDone':
@@ -474,7 +497,10 @@ function applyOne(state: GameState, ev: GameEvent): ApplyResult {
       const sp = s.players[ev.side].spirits.find((x) => x.id === ev.id)
       if (!sp) return { state: s, notes }
       // 破壊・消滅したスピリットのコアはリザーブへ（総合ルール 10-2 / マニュアル Battle Resolution）
-      if (!ev.reason) notes.push(...triggerNotes(s, ev.side, sp, 'destroy'))
+      if (!ev.reason) {
+        notes.push(...triggerNotes(s, ev.side, sp, 'destroy'))
+        if (ev.by && ev.by !== ev.side) notes.push(...triggerNotes(s, ev.side, sp, 'destroyedByOpp'))
+      }
       if (s.setup.coreEnabled && sp.cores > 0) notes.push(`コア ${sp.cores} 個${sp.soul ? '（ソウルコア含む）' : ''}をリザーブへ`)
       return { state: leaveField(s, ev.side, ev.id), notes }
     }
@@ -499,13 +525,25 @@ function applyOne(state: GameState, ev: GameEvent): ApplyResult {
       }
     case 'exhaust': {
       if (ev.reason) triggers(s, ev.side, [ev.id], ev.reason, notes)
+      const cur = s.players[ev.side].spirits.find((x) => x.id === ev.id)
+      if (cur) {
+        // 疲労したとき（重疲労でも発揮・5-16-1）／回復したとき
+        const becameEx = ev.state !== 'ready' && (!cur.exhausted || (ev.state === 'heavy' && !cur.heavy))
+        if (becameEx) triggers(s, ev.side, [ev.id], 'exhaust', notes)
+        if (ev.state === 'ready' && cur.exhausted) triggers(s, ev.side, [ev.id], 'refresh', notes)
+      }
       let battle = s.battle ?? null
-      if (ev.reason === 'attack') battle = { attacker: { side: ev.side, id: ev.id } }
+      let battleNo = s.battleNo ?? 0
+      if (ev.reason === 'attack') {
+        battle = { attacker: { side: ev.side, id: ev.id } }
+        battleNo += 1
+      }
       if (ev.reason === 'block' && battle) battle = { ...battle, blocker: { side: ev.side, id: ev.id } }
       return {
         state: {
           ...mapSpirit(s, ev.side, ev.id, (sp) => ({ ...sp, exhausted: ev.state !== 'ready', heavy: ev.state === 'heavy' })),
           battle,
+          battleNo,
         },
         notes,
       }
