@@ -20,7 +20,7 @@ import { nameOf, other, turnPlayerOf, type Expiry, type Side } from './game/mode
 import { useMediaQuery, useWakeLock } from './hooks'
 import { normalizeCode } from './sync/client'
 import { newId, useStore } from './store'
-import { learnCards } from './game/learn'
+import { learnCards, mergeCards } from './game/learn'
 
 type Panel =
   | { kind: 'spirit'; side: Side; id: string }
@@ -294,6 +294,8 @@ export default function App() {
           bpInput={prefs.bpInput}
           onBPInput={(bpInput) => store.setPrefs({ bpInput })}
           onSetup={store.updateSetup}
+          myCards={prefs.myCards}
+          onImportCards={(cards) => store.setPrefs({ myCards: mergeCards(prefs.myCards, cards) })}
           onNewMatch={() => {
             store.endMatch()
             setPanel(null)

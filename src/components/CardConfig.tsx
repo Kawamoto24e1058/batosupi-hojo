@@ -151,18 +151,15 @@ export function CardConfig({
         </p>
         {effects.length > 0 && (
           <ul className="eff-list">
-            {effects.map((e) => {
-              const active = ev.effects.find((x) => x.effect.id === e.id)?.active
-              return (
-                <li key={e.id} className={active && e.kind !== 'trigger' ? 'on' : ''}>
-                  <span className="eff-state">{e.kind === 'trigger' ? '🔔' : active ? '有効' : '—'}</span>
-                  <span>{effectLabel(e)}</span>
-                  <button className="btn ghost sm" onClick={() => onChange({ effects: effects.filter((x) => x.id !== e.id) })}>
-                    削除
-                  </button>
-                </li>
-              )
-            })}
+            {effects.map((e) => (
+              <EffectRow
+                key={e.id}
+                effect={e}
+                active={!!ev.effects.find((x) => x.effect.id === e.id)?.active}
+                onChange={(ne) => onChange({ effects: effects.map((x) => (x.id === e.id ? ne : x)) })}
+                onDelete={() => onChange({ effects: effects.filter((x) => x.id !== e.id) })}
+              />
+            ))}
           </ul>
         )}
         <EffectForm nexus={nexus} onAdd={(e) => onChange({ effects: [...effects, e] })} />
@@ -346,5 +343,98 @@ function EffectForm({ nexus, onAdd }: { nexus: boolean; onAdd: (e: CardEffect) =
         効果を追加
       </button>
     </div>
+  )
+}
+
+/** 登録した効果の1行。値・条件の数・Lv・1ターンに1回・メモをその場で変えられる */
+function EffectRow({
+  effect: e,
+  active,
+  onChange,
+  onDelete,
+}: {
+  effect: CardEffect
+  active: boolean
+  onChange: (e: CardEffect) => void
+  onDelete: () => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(e.kind === 'bp' ? '' : e.text)
+  const cond = e.kind === 'trigger' ? undefined : e.cond
+  const condN = cond && 'n' in cond ? cond.n : undefined
+  const step = (d: number) => {
+    if (e.kind !== 'bp') return
+    const v = e.value + d
+    if (v !== 0) onChange({ ...e, value: v })
+  }
+  const stepN = (d: number) => {
+    if (!cond || condN === undefined) return
+    onChange({ ...e, cond: { ...cond, n: Math.max(0, Math.min(9, condN + d)) } } as CardEffect)
+  }
+  const commit = () => {
+    setEditing(false)
+    if (e.kind !== 'bp' && draft.trim() && draft.trim() !== e.text) onChange({ ...e, text: draft.trim().slice(0, 40) })
+  }
+  return (
+    <li className={`eff-row ${active && e.kind !== 'trigger' ? 'on' : ''}`}>
+      <div className="eff-main">
+        <span className="eff-state">{e.kind === 'trigger' ? '🔔' : active ? '有効' : '—'}</span>
+        {editing ? (
+          <input
+            className="input"
+            autoFocus
+            value={draft}
+            maxLength={40}
+            onChange={(x) => setDraft(x.target.value)}
+            onBlur={commit}
+            onKeyDown={(x) => x.key === 'Enter' && commit()}
+            aria-label="効果の内容"
+          />
+        ) : (
+          <span className="eff-label">{effectLabel(e)}</span>
+        )}
+        <button className="btn ghost sm" onClick={onDelete}>
+          削除
+        </button>
+      </div>
+      <div className="eff-tune">
+        <button className="btn sm" onClick={() => onChange({ ...e, minLv: e.minLv >= 5 ? 1 : e.minLv + 1 })} aria-label="発揮するLvを変える">
+          {e.minLv === 1 ? '全Lv' : `Lv${e.minLv}〜`}
+        </button>
+        {e.kind === 'bp' && (
+          <span className="tune">
+            <button className="btn sm" onClick={() => step(-1000)} aria-label="BPを1000下げる">
+              −
+            </button>
+            <b className={e.value >= 0 ? 'up' : 'down'}>{e.value > 0 ? `+${e.value}` : e.value}</b>
+            <button className="btn sm" onClick={() => step(1000)} aria-label="BPを1000上げる">
+              ＋
+            </button>
+          </span>
+        )}
+        {condN !== undefined && (
+          <span className="tune">
+            <span className="muted small">条件の数</span>
+            <button className="btn sm" onClick={() => stepN(-1)} aria-label="条件の数を減らす">
+              −
+            </button>
+            <b>{condN}</b>
+            <button className="btn sm" onClick={() => stepN(1)} aria-label="条件の数を増やす">
+              ＋
+            </button>
+          </span>
+        )}
+        {e.kind === 'trigger' && (
+          <button className={`btn sm ${e.once ? 'on' : ''}`} onClick={() => onChange({ ...e, once: !e.once || undefined })}>
+            1ターンに1回{e.once ? '✓' : ''}
+          </button>
+        )}
+        {e.kind !== 'bp' && !editing && (
+          <button className="btn sm" onClick={() => (setDraft(e.text), setEditing(true))}>
+            内容を書く
+          </button>
+        )}
+      </div>
+    </li>
   )
 }

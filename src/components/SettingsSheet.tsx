@@ -3,6 +3,8 @@ import { nameOf, type Setup } from '../game/model'
 import type { BPInput, ControlMode, LayoutMode } from '../store'
 import { Disclaimer } from './Disclaimer'
 import { Sheet } from './Sheet'
+import { MyCardsTransfer } from './MyCardsTransfer'
+import type { LearnedCard } from '../game/learn'
 
 const LAYOUTS: { id: LayoutMode; label: string }[] = [
   { id: 'auto', label: '自動（スマホ：自分側／タブレット：向かい合わせ／PC：同じ向き）' },
@@ -21,6 +23,8 @@ export function SettingsSheet({
   onBPInput,
   onSetup,
   onNewMatch,
+  myCards,
+  onImportCards,
   onClose,
 }: {
   setup: Setup
@@ -32,6 +36,8 @@ export function SettingsSheet({
   onBPInput: (b: BPInput) => void
   onSetup: (p: Partial<Setup>) => void
   onNewMatch: () => void
+  myCards: LearnedCard[]
+  onImportCards: (cards: LearnedCard[]) => void
   onClose: () => void
 }) {
   const [confirm, setConfirm] = useState(false)
@@ -133,6 +139,7 @@ export function SettingsSheet({
           </button>
         )}
       </section>
+      <MyCardsTransfer cards={myCards} onImport={onImportCards} />
       <Disclaimer />
     </Sheet>
   )

@@ -47,3 +47,83 @@ export function learnCards(saved: LearnedCard[], spirits: Spirit[], newId: () =>
   }
   return changed ? next.slice(0, MAX_LEARNED) : null
 }
+
+// ---- 端末間の受け渡し（コードにして貼り付け） ----
+const PREFIX = 'BPT1:'
+
+function toB64(text: string): string {
+  let bin = ''
+  for (const b of new TextEncoder().encode(text)) bin += String.fromCharCode(b)
+  return btoa(bin)
+}
+function fromB64(b64: string): string {
+  const bin = atob(b64)
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))
+}
+
+/** マイカードを1行のコードにする（自分で入れた名前・数値・メモだけ） */
+export function exportCards(cards: LearnedCard[]): string {
+  return PREFIX + toB64(JSON.stringify(cards.map((c) => [c.name, c.baseBP, c.def])))
+}
+
+const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+const isNumArr = (v: unknown) => Array.isArray(v) && v.length <= 10 && v.every(isNum)
+const COLORS = ['red', 'purple', 'green', 'white', 'yellow', 'blue']
+const TRIGGERS = ['summon', 'attack', 'block', 'destroy', 'start', 'end', 'flash', 'main']
+const CONDS = ['always', 'myLifeLe', 'oppLifeLe', 'myTurn', 'oppTurn', 'mySpiritsGe', 'exhausted', 'ready', 'soulHere']
+
+function cleanEffect(e: unknown): CardDef['effects'] extends (infer T)[] | undefined ? T | null : never {
+  if (!e || typeof e !== 'object') return null
+  const o = e as Record<string, unknown>
+  if (typeof o.id !== 'string' || !isNum(o.minLv)) return null
+  const base = { id: o.id.slice(0, 40), minLv: Math.max(1, Math.min(5, o.minLv as number)), ...(o.once === true ? { once: true } : {}) }
+  const text = typeof o.text === 'string' ? o.text.slice(0, 40) : ''
+  const cond = o.cond as Record<string, unknown> | undefined
+  const okCond = !!cond && typeof cond.t === 'string' && CONDS.includes(cond.t) && (cond.n === undefined || isNum(cond.n))
+  if (o.kind === 'trigger' && typeof o.on === 'string' && TRIGGERS.includes(o.on)) return { ...base, kind: 'trigger', on: o.on as never, text }
+  if (o.kind === 'note' && okCond) return { ...base, kind: 'note', cond: cond as never, text }
+  if (o.kind === 'bp' && okCond && isNum(o.value) && (o.target === 'self' || o.target === 'mine' || o.target === 'theirs'))
+    return { ...base, kind: 'bp', cond: cond as never, target: o.target, value: o.value as number }
+  return null
+}
+
+/** コードを読み込む。形がおかしいものは捨てる。読めなければ null */
+export function importCards(code: string, newId: () => string): LearnedCard[] | null {
+  const t = code.trim()
+  if (!t.startsWith(PREFIX)) return null
+  let raw: unknown
+  try {
+    raw = JSON.parse(fromB64(t.slice(PREFIX.length)))
+  } catch {
+    return null
+  }
+  if (!Array.isArray(raw)) return null
+  const out: LearnedCard[] = []
+  for (const row of raw.slice(0, MAX_LEARNED)) {
+    if (!Array.isArray(row) || typeof row[0] !== 'string' || !isNum(row[1])) continue
+    const name = row[0].trim().slice(0, 30)
+    if (isDefaultName(name)) continue
+    const d = (row[2] && typeof row[2] === 'object' ? row[2] : {}) as Record<string, unknown>
+    const def: CardDef = {}
+    if (d.kind === 'nexus' || d.kind === 'spirit') def.kind = d.kind
+    if (isNum(d.cost)) def.cost = d.cost as number
+    if (isNumArr(d.lvCosts)) def.lvCosts = d.lvCosts as number[]
+    if (isNumArr(d.lvBPs)) def.lvBPs = d.lvBPs as number[]
+    if (d.noDeplete === true) def.noDeplete = true
+    if (typeof d.color === 'string' && COLORS.includes(d.color)) def.color = d.color as CardDef['color']
+    if (isNum(d.symbols)) def.symbols = d.symbols as number
+    if (d.shinkaiho === true) def.shinkaiho = true
+    if (Array.isArray(d.effects)) {
+      const fx = d.effects.slice(0, 20).map(cleanEffect).filter((x): x is NonNullable<typeof x> => !!x)
+      if (fx.length) def.effects = fx
+    }
+    out.push({ id: newId(), name, baseBP: row[1] as number, def })
+  }
+  return out
+}
+
+/** 読み込んだカードを足す（同じ名前は読み込んだ方で上書き） */
+export function mergeCards(saved: LearnedCard[], incoming: LearnedCard[]): LearnedCard[] {
+  const names = new Set(incoming.map((c) => c.name))
+  return [...incoming, ...saved.filter((c) => !names.has(c.name))].slice(0, MAX_LEARNED)
+}

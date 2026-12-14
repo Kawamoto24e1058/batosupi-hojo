@@ -27,3 +27,25 @@ describe('マイカードを自動で覚える', () => {
     expect(defOf(sp('A', { color: null, effects: [], noDeplete: false }))).toEqual({})
   })
 })
+
+describe('マイカードの受け渡し', () => {
+  it('書き出して読み込むと同じ内容（日本語の名前も）', async () => {
+    const { exportCards, importCards } = await import('./learn')
+    const fx = [{ id: 'e', kind: 'bp' as const, minLv: 2, cond: { t: 'myLifeLe' as const, n: 2 }, target: 'mine' as const, value: 1000 }]
+    const cards = [{ id: 'x', name: '炎の竜', baseBP: 5000, def: { lvCosts: [1, 3], lvBPs: [5000, 8000], color: 'red' as const, effects: fx } }]
+    const back = importCards(exportCards(cards), id)!
+    expect(back.map(({ name, baseBP, def }) => ({ name, baseBP, def }))).toEqual([{ name: '炎の竜', baseBP: 5000, def: cards[0].def }])
+  })
+  it('壊れたコード・おかしな効果は捨てる', async () => {
+    const { importCards } = await import('./learn')
+    expect(importCards('hello', id)).toBeNull()
+    expect(importCards('BPT1:@@@', id)).toBeNull()
+    const bad = 'BPT1:' + btoa(JSON.stringify([['A', 3000, { effects: [{ id: 'z', kind: 'evil', minLv: 1 }], color: 'pink', lvCosts: ['x'] }], [123, 1]]))
+    expect(importCards(bad, id)).toEqual([{ id: expect.any(String), name: 'A', baseBP: 3000, def: {} }])
+  })
+  it('同じ名前は読み込んだ方で上書き', async () => {
+    const { mergeCards } = await import('./learn')
+    const r = mergeCards([{ id: '1', name: 'A', baseBP: 1, def: {} }, { id: '2', name: 'B', baseBP: 2, def: {} }], [{ id: '3', name: 'A', baseBP: 9, def: {} }])
+    expect(r.map((c) => `${c.name}${c.baseBP}`)).toEqual(['A9', 'B2'])
+  })
+})
