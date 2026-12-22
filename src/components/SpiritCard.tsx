@@ -115,6 +115,7 @@ export function SpiritCard({
     { flipped, enabled: gesture, bpPick },
   )
   const press = useLongPress(onToggleExhaust, onTap)
+  const lastLv = useRef(0)
   const handlers = gesture ? g.handlers : press
 
   const bp = ev.total
@@ -127,7 +128,8 @@ export function SpiritCard({
     : maxLv > 1
       ? Array.from({ length: maxLv }, (_, i) => ({ lv: i + 1, cost: spirit.lvCosts?.[i], bp: spirit.lvBPs?.[i] }))
       : []
-  const lvPick = !showCores && !!onLv && maxLv > 1
+  // かんたん：スピリットには Lv ボタンを常に出す（未登録の Lv はそのとき BP を聞く）
+  const lvPick = !showCores && !!onLv && !nexus
   // Lv1 コストを満たさず、ほかの操作をすると消滅する
   const depleting = showCores && !nexus && !spirit.noDeplete && ev.lv === 0
   const notes = ev.effects.filter((e) => e.effect.kind === 'note')
@@ -184,15 +186,18 @@ export function SpiritCard({
           {lvPick && (
             <button
               className="card-lvpick"
-              aria-label={`Lv${ev.lv}。押すと Lv${(ev.lv % maxLv) + 1} にする`}
-              onPointerDown={(e) => e.stopPropagation()}
+              data-tap
+              aria-label={`Lv${ev.lv}。押すと Lv${ev.lv + 1} にする`}
               onClick={(e) => {
                 e.stopPropagation()
-                onLv!((ev.lv % maxLv) + 1)
+                // ジェスチャー経由とブラウザのクリックが重なっても1回だけ
+                if (Date.now() - lastLv.current < 80) return
+                lastLv.current = Date.now()
+                onLv!(ev.lv + 1)
               }}
             >
               Lv{ev.lv}
-              <small>押して変更</small>
+              <small>{ev.lv < maxLv ? '押して変更' : '押してLvアップ'}</small>
             </button>
           )}
           {(notes.length > 0 || triggers > 0) && (

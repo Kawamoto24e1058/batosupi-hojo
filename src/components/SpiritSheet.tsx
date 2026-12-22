@@ -70,6 +70,21 @@ export function SpiritSheet({
     <Sheet title={spirit.name} onClose={close} flip={flip}>
       {!nexus && <BPBreakdown spirit={spirit} ev={ev} />}
 
+      <section>
+        <h3>{nexus ? '名前' : '名前・基本BP（名前を付けると次から自動で出せます）'}</h3>
+        <div className="row">
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} onBlur={commitName} />
+          <input
+            className="input num"
+            inputMode="numeric"
+            value={base}
+            onChange={(e) => setBase(e.target.value.replace(/[^\d]/g, ''))}
+            onBlur={commitBase}
+            aria-label="基本BP"
+          />
+        </div>
+      </section>
+
       {!nexus && <section>
         <h3>BP修整の期限</h3>
         <div className="seg four" role="radiogroup" aria-label="期限">
@@ -233,20 +248,6 @@ export function SpiritSheet({
         />
       </section>
 
-      <section>
-        <h3>{nexus ? '名前' : '名前・基本BP（Lv別BP未設定のとき）'}</h3>
-        <div className="row">
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} onBlur={commitName} />
-          <input
-            className="input num"
-            inputMode="numeric"
-            value={base}
-            onChange={(e) => setBase(e.target.value.replace(/[^\d]/g, ''))}
-            onBlur={commitBase}
-            aria-label="基本BP"
-          />
-        </div>
-      </section>
     </Sheet>
   )
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cardKey, type CardEval } from '../game/cards'
+import { cardKey, maxLvOf, type CardEval } from '../game/cards'
 import { soulOf } from '../game/cores'
 import { dropAttr } from './coreDragContext'
 import type { QuickSummon, SummonSpec } from '../game/summon'
@@ -120,6 +120,7 @@ export function Mat({
   onSelect,
   onMoveStart,
   onDetail,
+  onLvAsk,
   onAdd,
   onMemo,
   onMagic,
@@ -145,6 +146,8 @@ export function Mat({
   onSelect: (id: string | null) => void
   onMoveStart: () => void
   onDetail: (id: string) => void
+  /** かんたん：まだ BP を登録していない Lv に上げる（BP を聞く） */
+  onLvAsk: (id: string, lv: number) => void
   /** nexus=true でネクサスの配置 */
   onAdd: (nexus: boolean) => void
   onMemo: () => void
@@ -233,7 +236,7 @@ export function Mat({
                 setPicking({ id: s.id, sign })
               }}
               onDetail={() => onDetail(s.id)}
-              onLv={(lv) => dispatch({ type: 'editSpirit', side, id: s.id, lv })}
+              onLv={(lv) => (lv <= maxLvOf(s) ? dispatch({ type: 'editSpirit', side, id: s.id, lv }) : onLvAsk(s.id, lv))}
               onSwipeUp={() => dispatch(upAction(s).ev)}
               onSwipeDown={() => {
                 if (s.id === selectedId) onSelect(null)
@@ -285,7 +288,7 @@ export function Mat({
                 setPicking({ id: s.id, sign })
               }}
               onDetail={() => onDetail(s.id)}
-              onLv={(lv) => dispatch({ type: 'editSpirit', side, id: s.id, lv })}
+              onLv={(lv) => (lv <= maxLvOf(s) ? dispatch({ type: 'editSpirit', side, id: s.id, lv }) : onLvAsk(s.id, lv))}
               onSwipeUp={() => dispatch(upAction(s).ev)}
               onSwipeDown={() => {
                 if (s.id === selectedId) onSelect(null)

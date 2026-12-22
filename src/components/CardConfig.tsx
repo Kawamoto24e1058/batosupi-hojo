@@ -4,7 +4,9 @@ import {
   effectLabel,
   TARGET_LABEL,
   TRIGGER_LABEL,
+  type CardColor,
   type CardDef,
+  type Reduce,
   type CardEffect,
   type CardEval,
   type Cond,
@@ -17,6 +19,9 @@ import { ColorChips } from './ColorChips'
 import { ReduceChips } from './ReduceInput'
 import { isDefaultName } from '../game/learn'
 import { triggerDefaultText } from '../game/cards'
+
+/** 軽減シンボルの一番多い色（カードの色の自動設定に使う） */
+const topColor = (r: Reduce) => (Object.entries(r) as [CardColor, number][]).sort((x, y) => y[1] - x[1])[0]?.[0]
 
 const nums = (t: string) =>
   t
@@ -57,43 +62,8 @@ export function CardConfig({
   return (
     <>
       <section>
-        <h3>種類・Lv</h3>
-        <div className="seg">
-          {(['spirit', 'nexus'] as const).map((k) => (
-            <button
-              key={k}
-              className={`btn seg-item ${(spirit.kind ?? 'spirit') === k ? 'on' : ''}`}
-              onClick={() => onChange({ kind: k })}
-            >
-              {k === 'spirit' ? 'スピリット' : 'ネクサス'}
-            </button>
-          ))}
-        </div>
+        <h3>Lv・BP</h3>
         <div className="form-grid">
-          <label>
-            コスト（軽減前）
-            <input
-              className="input num"
-              inputMode="numeric"
-              defaultValue={spirit.cost ?? ''}
-              placeholder="例 4"
-              onBlur={(e) => {
-                const v = e.target.value === '' ? undefined : Number(e.target.value.replace(/[^\d]/g, ''))
-                if (v !== spirit.cost) onChange({ cost: v })
-              }}
-            />
-          </label>
-          <label>
-            各Lvのコア数
-            <input
-              className="input"
-              inputMode="numeric"
-              placeholder={nexus ? '例 0, 2' : '例 1, 3, 5'}
-              value={costs}
-              onChange={(e) => setCosts(e.target.value)}
-              onBlur={commitLv}
-            />
-          </label>
           {!nexus && (
             <label>
               各LvのBP
@@ -107,50 +77,104 @@ export function CardConfig({
               />
             </label>
           )}
+          {coreEnabled && (
+            <label>
+              各Lvのコア数
+              <input
+                className="input"
+                inputMode="numeric"
+                placeholder={nexus ? '例 0, 2' : '例 1, 3, 5'}
+                value={costs}
+                onChange={(e) => setCosts(e.target.value)}
+                onBlur={commitLv}
+              />
+            </label>
+          )}
+          {coreEnabled && (
+            <label>
+              コスト（軽減前）
+              <input
+                className="input num"
+                inputMode="numeric"
+                defaultValue={spirit.cost ?? ''}
+                placeholder="例 4"
+                onBlur={(e) => {
+                  const v = e.target.value === '' ? undefined : Number(e.target.value.replace(/[^\d]/g, ''))
+                  if (v !== spirit.cost) onChange({ cost: v })
+                }}
+              />
+            </label>
+          )}
         </div>
         <p className="muted small">
-          {coreEnabled ? `いまは Lv${ev.lv}（コア ${spirit.cores} 個）。` : 'コア管理オフのときは Lv1 として扱います。'}
-          コアが Lv1 のコア数を下回ったまま、コア移動以外の操作（フェイズを進める・BP変更など）をすると自動で消滅します。置き換え中に一時的に0になっても、その間にコアを戻せば残ります（戻るでも取り消せます）。
+          {coreEnabled
+            ? `いまは Lv${ev.lv}（コア ${spirit.cores} 個）。コアが Lv1 のコア数を下回ったまま、コア移動以外の操作をすると自動で消滅します（置き換え中に一時的に0になっても、その間にコアを戻せば残ります）。`
+            : `いまは Lv${ev.lv}。カードの「Lv」を押すと切り替わり、まだ入れていない Lv の BP はそのとき聞きます。`}
         </p>
-        <div className="row">
-          <span className="muted small">色</span>
-          <ColorChips value={spirit.color} onPick={(color) => onChange({ color: color ?? null })} />
-        </div>
         {coreEnabled && (
-          <div className="row">
-            <span className="muted small">軽減シンボル</span>
-            <ReduceChips value={spirit.reduce ?? undefined} onChange={(reduce) => onChange({ reduce: reduce ?? null })} />
-          </div>
-        )}
-        <p className="muted small">色を設定すると、このカードのシンボルが軽減の計算に入ります。軽減シンボルを入れると、次に出すときのコストを自動で軽減します。</p>
-        {!nexus && (
-          <div className="row">
-            <span className="muted small">シンボル</span>
-            <div className="chips">
-              {[1, 2, 3].map((n) => (
-                <button
-                  key={n}
-                  className={`btn chip ${(spirit.symbols ?? 1) === n ? 'on' : ''}`}
-                  onClick={() => onChange({ symbols: n })}
-                >
-                  {n}
-                </button>
-              ))}
+          <>
+            <div className="row">
+              <span className="muted small">軽減シンボル</span>
+              <ReduceChips value={spirit.reduce ?? undefined} onChange={(reduce) => onChange({ reduce: reduce ?? null, ...(reduce && !spirit.color ? { color: topColor(reduce) } : {}) })} />
             </div>
-            <span className="muted small">（アタックが通ったときに減らすライフの数）</span>
-          </div>
-        )}
-        <label className="check">
-          <input type="checkbox" checked={!!spirit.shinkaiho} onChange={(e) => onChange({ shinkaiho: e.target.checked })} />
-          《真界放》（ソウルコアが置かれていれば Lv2）
-        </label>
-        {!nexus && (
-          <label className="check">
-            <input type="checkbox" checked={!!spirit.noDeplete} onChange={(e) => onChange({ noDeplete: e.target.checked })} />
-            このカードは自動で消滅させない
-          </label>
+            <div className="row">
+              <span className="muted small">色</span>
+              <ColorChips value={spirit.color} onPick={(color) => onChange({ color: color ?? null })} />
+            </div>
+            <p className="muted small">色はこのカードのシンボルを軽減に数えるのに使います（軽減シンボルを入れると同じ色が自動で入ります）。</p>
+          </>
         )}
       </section>
+
+      <details className="sheet-more">
+        <summary>その他（{['種類', !coreEnabled ? '色' : '', !nexus ? 'シンボル数' : '', '《真界放》', coreEnabled && !nexus ? '自動消滅' : ''].filter(Boolean).join('・')}）</summary>
+        <section>
+          <div className="seg">
+            {(['spirit', 'nexus'] as const).map((k) => (
+              <button
+                key={k}
+                className={`btn seg-item ${(spirit.kind ?? 'spirit') === k ? 'on' : ''}`}
+                onClick={() => onChange({ kind: k })}
+              >
+                {k === 'spirit' ? 'スピリット' : 'ネクサス'}
+              </button>
+            ))}
+          </div>
+          {!coreEnabled && (
+            <div className="row">
+              <span className="muted small">色</span>
+              <ColorChips value={spirit.color} onPick={(color) => onChange({ color: color ?? null })} />
+            </div>
+          )}
+          {!nexus && (
+            <div className="row">
+              <span className="muted small">シンボル</span>
+              <div className="chips">
+                {[1, 2, 3].map((n) => (
+                  <button
+                    key={n}
+                    className={`btn chip ${(spirit.symbols ?? 1) === n ? 'on' : ''}`}
+                    onClick={() => onChange({ symbols: n })}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <span className="muted small">（アタックが通ったときに減らすライフの数）</span>
+            </div>
+          )}
+          <label className="check">
+            <input type="checkbox" checked={!!spirit.shinkaiho} onChange={(e) => onChange({ shinkaiho: e.target.checked })} />
+            《真界放》（ソウルコアが置かれていれば Lv2）
+          </label>
+          {coreEnabled && !nexus && (
+            <label className="check">
+              <input type="checkbox" checked={!!spirit.noDeplete} onChange={(e) => onChange({ noDeplete: e.target.checked })} />
+              このカードは自動で消滅させない
+            </label>
+          )}
+        </section>
+      </details>
 
       <section>
         <h3>効果（自分で登録）</h3>

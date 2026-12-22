@@ -46,6 +46,7 @@ export function AddSpiritSheet({
   myCards,
   onAdd,
   onDeleteCard,
+  onColor,
   onClose,
 }: {
   game: GameState
@@ -58,6 +59,8 @@ export function AddSpiritSheet({
   myCards: SavedCard[]
   onAdd: (spec: SummonSpec) => void
   onDeleteCard: (id: string) => void
+  /** フィールドの色未設定のカードに色を付ける */
+  onColor: (id: string, c: CardColor) => void
   onClose: () => void
 }) {
   const [name, setName] = useState('')
@@ -96,7 +99,10 @@ export function AddSpiritSheet({
 
   const add = (baseBP: number, withLv = false) => {
     const base = known ? { ...known.def } : nexus ? { kind: 'nexus' as const } : {}
-    const card: CardDef = { ...base, ...(color ? { color } : {}) }
+    // 色を選んでいなければ、軽減シンボルの一番多い色をカードの色にする（ほとんどのカードは自分の色で軽減する）
+    const autoColor = reduce ? (Object.entries(reduce) as [CardColor, number][]).sort((a, b) => b[1] - a[1])[0]?.[0] : undefined
+    const pick = color ?? (base.color ? undefined : autoColor)
+    const card: CardDef = { ...base, ...(pick ? { color: pick } : {}) }
     if (coreEnabled) {
       // 画面で変えたコスト・軽減を優先（覚えているカードの値を上書き）
       if (cost) card.cost = cost
@@ -158,69 +164,40 @@ export function AddSpiritSheet({
         </section>
       )}
 
-      <section className="compact">
-        <h3>
-          色 <span className="muted small">（任意・カードの枠の色）</span>
-        </h3>
-        <ColorChips value={color} onPick={setColor} />
-      </section>
-
       {coreEnabled && (
         <>
           <section className="compact">
             <h3>
-              ① コスト（カードに書かれた数字）<span className="muted small"> リザーブ {reserve}</span>
+              コスト <span className="muted small">（カードに書かれた数字・リザーブ {reserve}）</span>
             </h3>
             <Chips label="コスト" values={COSTS} value={cost} onPick={setCost} />
-            <h3 className="sub-h">
-              軽減シンボル <span className="muted small">（色を押すたびに +1。{reduce ? reduceLabel(reduce) : 'なし'}）</span>
-            </h3>
-            <ReduceChips value={reduce} onChange={setReduce} />
-            <div className="row">
-              <span className="muted small">その他の軽減（《継召》など）</span>
-              <button className="btn chip" onClick={() => setExtra(Math.max(0, extra - 1))} disabled={!extra} aria-label="その他の軽減を減らす">−</button>
-              <b>{extra}</b>
-              <button className="btn chip" onClick={() => setExtra(extra + 1)} aria-label="その他の軽減を増やす">＋</button>
-            </div>
-            <CostPreview game={game} side={side} cost={cost} reduce={reduce} extra={extra} />
+            {/* 軽減はコストがあるときだけ聞く。軽減シンボルの色をカードの色にも使う */}
+            {cost > 0 && (
+              <>
+                <h3 className="sub-h">
+                  軽減シンボル <span className="muted small">（色を押すたびに +1・{reduce ? reduceLabel(reduce) : 'なし'}）</span>
+                </h3>
+                <ReduceChips value={reduce} onChange={setReduce} />
+                <CostPreview game={game} side={side} cost={cost} reduce={reduce} extra={extra} onColor={onColor} />
+              </>
+            )}
           </section>
           <section className="compact">
-            <h3>② 置くコア</h3>
+            <h3>置くコア</h3>
             <Chips label="置くコア" values={CORES} value={cores} max={Math.max(0, reserve - pay)} onPick={setCores} />
           </section>
         </>
       )}
 
-      {!coreEnabled && !nexus && (
-        <section className="compact">
-          <h3>
-            Lv ごとの BP <span className="muted small">（任意。入れるとカードの「Lv」を押すだけで BP が変わります）</span>
-          </h3>
-          <div className="row">
-            <input
-              className="input"
-              inputMode="numeric"
-              placeholder="例 3000, 5000, 8000"
-              value={lvText}
-              onChange={(e) => setLvText(e.target.value)}
-              aria-label="LvごとのBP"
-            />
-            <button className="btn primary" disabled={lvBPs.length < 2} onClick={() => add(lvBPs[0], true)}>
-              Lv1で召喚
-            </button>
-          </div>
-        </section>
-      )}
-
       {nexus ? (
         <section>
           <button className="btn primary big wide" onClick={() => add(0)}>
-            {coreEnabled ? '③ ' : ''}ネクサスを配置
+            ネクサスを配置
           </button>
         </section>
       ) : (
         <section>
-          <h3>{coreEnabled ? '③ ' : ''}BPを押すと召喚</h3>
+          <h3>BPを押すと召喚</h3>
           <div className="presets">
             {BP_PRESETS.map((v) => (
               <button key={v} className="btn" onClick={() => add(v)}>
@@ -243,7 +220,46 @@ export function AddSpiritSheet({
         </section>
       )}
 
-      <p className="muted small">軽減はフィールドのシンボル（色を設定したカード）から自動で計算します。払うコストはリザーブからトラッシュへ、コアはリザーブからカードへ移します。次からはフィールドの「すぐ出す」から1タップで出せます。</p>
+      <details className="sheet-more">
+        <summary>くわしく（色{!nexus ? '・Lv ごとの BP' : ''}{coreEnabled ? '・《継召》など' : ''}）</summary>
+        <section className="compact">
+          <h3>
+            色 <span className="muted small">{coreEnabled ? '（軽減シンボルを入れると自動で同じ色になります）' : '（枠の色だけ）'}</span>
+          </h3>
+          <ColorChips value={color} onPick={setColor} />
+        </section>
+        {!nexus && (
+          <section className="compact">
+            <h3>
+              Lv ごとの BP <span className="muted small">（入れなくても、カードの「Lv」を押したときに聞きます）</span>
+            </h3>
+            <div className="row">
+              <input
+                className="input"
+                inputMode="numeric"
+                placeholder="例 3000, 5000, 8000"
+                value={lvText}
+                onChange={(e) => setLvText(e.target.value)}
+                aria-label="LvごとのBP"
+              />
+              <button className="btn primary" disabled={lvBPs.length < 2} onClick={() => add(lvBPs[0], true)}>
+                Lv1で召喚
+              </button>
+            </div>
+          </section>
+        )}
+        {coreEnabled && (
+          <section className="compact">
+            <div className="row">
+              <span className="muted small">その他の軽減（《継召》など）</span>
+              <button className="btn chip" onClick={() => setExtra(Math.max(0, extra - 1))} disabled={!extra} aria-label="その他の軽減を減らす">−</button>
+              <b>{extra}</b>
+              <button className="btn chip" onClick={() => setExtra(extra + 1)} aria-label="その他の軽減を増やす">＋</button>
+            </div>
+          </section>
+        )}
+      </details>
+      <p className="muted small">名前を付けたカードは自動で覚え、次からは名前を入れるか「すぐ出す」から1タップで出せます。</p>
     </Sheet>
   )
 }

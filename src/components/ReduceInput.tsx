@@ -1,4 +1,5 @@
-import { COLOR_LABEL, COLORS, costCalc, fieldSymbols, type Reduce } from '../game/cards'
+import { COLOR_LABEL, COLORS, costCalc, fieldSymbols, type CardColor, type Reduce } from '../game/cards'
+import { ColorChips } from './ColorChips'
 import type { GameState, Side } from '../game/model'
 
 /** 軽減シンボルの入力。色を押すたびに 1→2→…→5→0 と増える */
@@ -33,7 +34,22 @@ function symbolSummary(g: GameState, side: Side): string {
 }
 
 /** 「実際に払う 3（5 − 軽減2（赤2））」の表示 */
-export function CostPreview({ game, side, cost, reduce, extra = 0 }: { game: GameState; side: Side; cost: number; reduce?: Reduce; extra?: number }) {
+export function CostPreview({
+  game,
+  side,
+  cost,
+  reduce,
+  extra = 0,
+  onColor,
+}: {
+  game: GameState
+  side: Side
+  cost: number
+  reduce?: Reduce
+  extra?: number
+  /** 色が未設定のカードに、その場で色を付ける（必要になったときだけ聞く） */
+  onColor?: (id: string, c: CardColor) => void
+}) {
   const c = costCalc(game, side, cost, reduce, extra)
   const reserve = game.players[side].reserve
   return (
@@ -43,7 +59,20 @@ export function CostPreview({ game, side, cost, reduce, extra = 0 }: { game: Gam
         {c.pay !== cost && <span className="muted small"> （{c.detail}）</span>}
       </span>
       <span className="muted small">フィールドのシンボル：{symbolSummary(game, side)}</span>
-      {c.unsure && <span className="warn-note">色を設定していないカードがあるため、軽減が少なく出ている可能性があります（長押し→色）</span>}
+      {c.unsure && (
+        <div className="warn-note">
+          色が分からないカードがあり、軽減が少なく出ている可能性があります。色を押すとすぐ計算し直します。
+          {onColor &&
+            game.players[side].spirits
+              .filter((s) => !s.color)
+              .map((s) => (
+                <div key={s.id} className="row">
+                  <b>{s.name}</b>
+                  <ColorChips value={undefined} onPick={(col) => col && onColor(s.id, col)} />
+                </div>
+              ))}
+        </div>
+      )}
       {c.pay > reserve && <span className="warn-note">リザーブが {c.pay - reserve} 個足りません。不足分はフィールドのコアをトラッシュへドラッグしてください（11-3-1-5）</span>}
     </div>
   )

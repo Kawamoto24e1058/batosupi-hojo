@@ -124,6 +124,8 @@ export function useCardGesture(
     long: boolean
     timer?: number
     moved: boolean
+    /** 押し始めたカード上のボタン（data-tap） */
+    tapEl?: HTMLElement | null
   } | null>(null)
   const ms = opts.ms ?? 500
   const sign = opts.flipped ? -1 : 1
@@ -162,6 +164,8 @@ export function useCardGesture(
         e.currentTarget.setPointerCapture?.(e.pointerId)
         const rect = e.currentTarget.getBoundingClientRect()
         const s = { x: e.clientX, y: e.clientY, rect, axis: null, long: false, moved: false } as NonNullable<typeof st.current>
+        // カードの上のボタン（data-tap）から始まっても、動かせばスワイプ、動かさなければそのボタンを押したことにする
+        s.tapEl = (e.target as Element | null)?.closest?.('[data-tap]') as HTMLElement | null
         s.timer = window.setTimeout(() => {
           if (!st.current || st.current.moved) return
           st.current.long = true
@@ -183,6 +187,12 @@ export function useCardGesture(
         const s = st.current
         if (!s) return
         if (s.long) return end()
+        if (!s.moved && s.tapEl) {
+          const el = s.tapEl
+          end()
+          el.click()
+          return
+        }
         if (!s.moved) {
           let rx = (e.clientX - s.rect.left) / s.rect.width
           if (opts.flipped) rx = 1 - rx

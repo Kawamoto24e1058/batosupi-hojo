@@ -88,40 +88,63 @@ test('マイカード：自動で覚えて次の対戦で効果ごと出せる',
   await expect(page.locator('.todo-tray')).toContainText('『アタック時』自分「炎の竜」')
 })
 
-test('コストの自動軽減：フィールドのシンボルで軽減し、覚えたカードは次から自動', async ({ page }) => {
+test('コストの自動軽減：フィールドのシンボルで軽減し、色は軽減シンボルから自動', async ({ page }) => {
   await startMain(page)
-  // 赤のスピリットを1体（シンボル赤1）
+  const red = page.getByRole('button', { name: /赤の軽減シンボル/ })
+  const cost = (n: string) => page.getByRole('radiogroup', { name: 'コスト' }).getByRole('radio', { name: n, exact: true }).click()
+  // 1体目：コスト1・赤軽減1（フィールドに赤はないので1払う）。色は赤が自動で入る
   await page.getByRole('button', { name: /スピリットを召喚/ }).first().click()
-  await page.locator('.sheet .color-chips:not(.reduce-chips) .c-red').click()
+  await cost('1')
+  await red.click()
+  await expect(page.locator('.cost-preview .cost-pay')).toHaveText('1')
   await page.getByRole('button', { name: '1000', exact: true }).click()
-  // コスト3・赤の軽減シンボル2 → 赤1つ分だけ軽減して 2
+  await expect(myCards(page).first()).toHaveClass(/c-red/)
+  // 2体目：コスト3・赤軽減2 → 赤1つ分だけ軽減して 2
   await page.getByRole('button', { name: /スピリットを召喚/ }).first().click()
   await page.getByLabel('名前').fill('炎竜')
-  await page.getByRole('radiogroup', { name: 'コスト' }).getByRole('radio', { name: '3' }).click()
-  const red = page.getByRole('button', { name: /赤の軽減シンボル/ })
+  await cost('3')
   await red.click()
   await red.click()
   await expect(page.locator('.cost-preview .cost-pay')).toHaveText('2')
   await expect(page.locator('.cost-preview')).toContainText('軽減1（赤1）')
   await page.getByRole('button', { name: '5000', exact: true }).click()
-  await expect(page.locator('.zone.trash .zone-num')).toHaveText('2')
-  // 覚えたカードは、いまのフィールド（赤1）で計算したコストをボタンに出す
+  await expect(page.locator('.zone.trash .zone-num')).toHaveText('3')
+  // 覚えたカードは、いまのフィールド（赤2）で計算したコストをボタンに出す
   await page.getByRole('button', { name: /スピリットを召喚/ }).first().click()
-  await expect(page.locator('.my-cards')).toContainText('コスト3→2')
+  await expect(page.locator('.my-cards')).toContainText('コスト3→1')
   // 名前を入れるとコスト・軽減が自動で入る
   await page.getByLabel('名前').fill('炎竜')
   await expect(page.getByRole('button', { name: '赤の軽減シンボル 2' })).toBeVisible()
 })
 
-test('かんたん：コアなしで Lv を押すと BP が変わる・ターン開始のお知らせは出ない', async ({ page }) => {
+test('かんたん：BPだけで召喚、Lvを押したときに1回だけBPを聞く・ターン開始のお知らせは出ない', async ({ page }) => {
   await startMain(page, false)
   await page.getByRole('button', { name: /スピリットを召喚/ }).first().click()
   await expect(page.getByRole('radiogroup', { name: 'コスト' })).toHaveCount(0)
-  await page.getByLabel('LvごとのBP').fill('3000, 5000')
-  await page.getByRole('button', { name: 'Lv1で召喚' }).click()
+  await page.getByLabel('名前').fill('炎竜')
+  await page.getByRole('button', { name: '3000', exact: true }).click()
   const card = myCards(page).first()
+  await expect(card.locator('.card-bp')).toHaveText('3000')
+  // まだ Lv2 の BP がないので聞かれる
+  await card.getByRole('button', { name: /^Lv1/ }).click()
+  await expect(page.getByRole('dialog')).toContainText('Lv2 の BP は？')
+  await page.getByRole('button', { name: '5000', exact: true }).click()
+  await expect(card.locator('.card-bp')).toHaveText('5000')
+  // 登録ずみの Lv にはそのまま戻れる（Lv3 を聞かれたときに Lv1 を選ぶ）
+  await card.getByRole('button', { name: /^Lv2/ }).click()
+  await page.getByRole('button', { name: /^Lv1/ }).click()
   await expect(card.locator('.card-bp')).toHaveText('3000')
   await card.getByRole('button', { name: /^Lv1/ }).click()
   await expect(card.locator('.card-bp')).toHaveText('5000')
   await expect(page.locator('.todo-tray')).toHaveCount(0)
+  // Lv ボタンの上から始めても、横に動かせば BP のスワイプになる
+  const lvb = (await card.getByRole('button', { name: /^Lv2/ }).boundingBox())!
+  const x = lvb.x + lvb.width / 2
+  const y = lvb.y + lvb.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  for (let k = 1; k <= 6; k++) await page.mouse.move(x + k * 10, y)
+  await page.mouse.up()
+  await expect(page.locator('.bp-picker')).toBeVisible()
+  await expect(card.locator('.card-bp')).toHaveText('5000')
 })

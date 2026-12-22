@@ -14,6 +14,7 @@ import { RoomSheet } from './components/RoomSheet'
 import { SettingsSheet } from './components/SettingsSheet'
 import { SetupScreen } from './components/SetupScreen'
 import { SpiritSheet } from './components/SpiritSheet'
+import { LvSheet } from './components/LvSheet'
 import { Toolbar, type HistoryInfo } from './components/Toolbar'
 import { cardKey, costCalc, evaluate } from './game/cards'
 import { quickLabel, recentSummons, type QuickSummon, type SummonSpec } from './game/summon'
@@ -25,6 +26,7 @@ import { learnCards, learnMagic, mergeCards } from './game/learn'
 
 type Panel =
   | { kind: 'spirit'; side: Side; id: string }
+  | { kind: 'lv'; side: Side; id: string; lv: number }
   | { kind: 'add'; side: Side; nexus: boolean }
   | { kind: 'log' }
   | { kind: 'settings' }
@@ -212,6 +214,7 @@ export default function App() {
       onSelect={(id) => select(side, id)}
       onMoveStart={() => setMoving(true)}
       onDetail={(id) => setPanel({ kind: 'spirit', side, id })}
+      onLvAsk={(id, lv) => setPanel({ kind: 'lv', side, id, lv })}
       onAdd={(nexus) => setPanel({ kind: 'add', side, nexus })}
       onMemo={() => setPanel({ kind: 'memo', side })}
       onMagic={() => setPanel({ kind: 'magic', side })}
@@ -238,6 +241,7 @@ export default function App() {
   )
 
   const openSpirit = panel?.kind === 'spirit' ? game.players[panel.side].spirits.find((s) => s.id === panel.id) : undefined
+  const lvSpirit = panel?.kind === 'lv' ? game.players[panel.side].spirits.find((s) => s.id === panel.id) : undefined
 
   const battle = (
     <>
@@ -264,6 +268,9 @@ export default function App() {
         </>
       )}
 
+      {panel?.kind === 'lv' && lvSpirit && (
+        <LvSheet side={panel.side} spirit={lvSpirit} lv={panel.lv} flip={flipFor(panel.side)} dispatch={dispatch} onClose={() => setPanel(null)} />
+      )}
       {panel?.kind === 'spirit' && openSpirit && (
         <SpiritSheet
           key={openSpirit.id}
@@ -289,6 +296,7 @@ export default function App() {
           title={`${nameOf(game.setup, panel.side)}の${panel.nexus ? 'ネクサスを配置' : 'スピリットを召喚'}`}
           myCards={prefs.myCards}
           onDeleteCard={(cid) => store.setPrefs({ myCards: prefs.myCards.filter((c) => c.id !== cid) })}
+          onColor={(id, color) => dispatch({ type: 'configCard', side: panel.side, id, def: { color } })}
           coreEnabled={coreEnabled}
           reserve={game.players[panel.side].reserve}
           flip={flipFor(panel.side)}

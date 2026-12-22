@@ -2983,3 +2983,17 @@ body.drag-opp .mat.opp [data-drop] {
     min-height: calc(var(--ch) + 100px);
   }
 }
+
+/* 必要なときだけ開く「くわしく／その他」 */
+.sheet-more {
+  margin: 8px 0;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 10px;
+  padding: 4px 10px;
+}
+.sheet-more > summary {
+  cursor: pointer;
+  padding: 8px 0;
+  color: var(--muted, #aab);
+  font-size: 0.9rem;
+}

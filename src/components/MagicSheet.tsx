@@ -150,7 +150,7 @@ export function MagicSheet({
                 <b>{extra}</b>
                 <button className="btn chip" onClick={() => setExtra(extra + 1)} aria-label="その他の軽減を増やす">＋</button>
               </div>
-              <CostPreview game={game} side={side} cost={cost} reduce={reduce} extra={extra} />
+              <CostPreview game={game} side={side} cost={cost} reduce={reduce} extra={extra} onColor={(id, color) => dispatch({ type: 'configCard', side, id, def: { color } })} />
             </>
           )}
           <label className="row check">
