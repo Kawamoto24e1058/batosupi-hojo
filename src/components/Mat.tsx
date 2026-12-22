@@ -8,7 +8,7 @@ import { BPPicker } from './BPPicker'
 import { nameOf, turnPlayerOf, type Expiry, type GameEvent, type GameState, type Side, type Spirit } from '../game/model'
 import { newId } from '../store'
 import { ActionDock } from './ActionDock'
-import { STEP_LABEL, stepsForTurn, type StepId } from '../game/rules'
+import { stepsForTurn } from '../game/rules'
 import { CoreDots } from './CoreDots'
 import { expiringMods } from '../game/reminders'
 import { SpiritCard, type CardMode } from './SpiritCard'
@@ -33,28 +33,18 @@ function TurnBar({
   const mine = tp === side
   // 自分側のみ表示の端末では、相手のターンもこの欄から進める
   const show = mine || controls
-  const steps = stepsForTurn(game.setup.format, game.turn)
-  const hasAttack = steps.includes('attack')
-  const step = game.step
-  const beforeMain = steps.indexOf(step) < steps.indexOf('main')
-  const next = (until?: StepId) => dispatch({ type: 'nextStep', until })
+  const beforeMain = stepsForTurn(game.setup.format, game.turn).indexOf(game.step) < stepsForTurn(game.setup.format, game.turn).indexOf('main')
   // ターン終了で消える修整・このターンのやることを、押す前にボタンへ出す（止めはしない）
   const losing = expiringMods(game, 'turn').length
   const open = (game.todos ?? []).filter((t) => t.until === game.turn || t.until === 'step').length
   const warn = [losing ? `修整${losing}が消える` : '', open ? `未確認${open}` : ''].filter(Boolean).join('・')
-  const endTurn = (
-    <button className="btn primary end-turn" onClick={() => next('main')}>
-      ターン終了 ▶{warn && <small className="end-warn">{warn}</small>}
-    </button>
-  )
+  // ステップは操作から自動で進む（アタック→アタックステップ、その後の召喚など→第2メイン）。押すのは「ターン終了」だけ
   return (
     <div className={`zone seq turnbar ${mine ? 'mine' : ''} ${show ? 'show' : ''}`}>
       <div className="turn-info">
         {show ? (
           <>
-            <b>ターン{game.turn}</b>
-            <span className={mine ? '' : 'opp-turn'}>{nameOf(game.setup, tp)}のターン</span>
-            <span className={`phase ${step === 'attack' ? 'attack' : ''}`}>{STEP_LABEL[step]}</span>
+            <span className={mine ? 'my-turn' : 'opp-turn'}>{nameOf(game.setup, tp)}のターン</span>
             <button className="btn sm memo-btn" onClick={onMagic} aria-label={`${nameOf(game.setup, side)}がマジックを使う`}>
               🪄
             </button>
@@ -66,38 +56,16 @@ function TurnBar({
           <span className="muted">{nameOf(game.setup, side)}：待機中</span>
         )}
       </div>
-      {controls && (
-        <div className="turn-actions">
-          {beforeMain && (
-            <button className="btn primary" onClick={() => next('main')}>
-              メインへ ▶
-            </button>
-          )}
-          {step === 'main' && (
-            <>
-              {hasAttack && (
-                <button className="btn attack-btn" onClick={() => next('attack')}>
-                  ⚔ アタックへ
-                </button>
-              )}
-              {endTurn}
-            </>
-          )}
-          {step === 'attack' && (
-            <>
-              {!game.battle && (
-                <button className="btn" onClick={() => dispatch({ type: 'endBattle' })} title="「バトル中」の修整を消す">
-                  バトル終了
-                </button>
-              )}
-              <button className="btn primary" onClick={() => next()}>
-                アタック終了 ▶
-              </button>
-            </>
-          )}
-          {(step === 'main2' || step === 'end') && endTurn}
-        </div>
-      )}
+      {controls &&
+        (beforeMain ? (
+          <button className="btn primary end-turn" onClick={() => dispatch({ type: 'nextStep', until: 'main' })}>
+            対戦開始 ▶
+          </button>
+        ) : (
+          <button className="btn primary end-turn" onClick={() => dispatch({ type: 'nextStep', until: 'main' })}>
+            ターン終了 ▶{warn && <small className="end-warn">{warn}</small>}
+          </button>
+        ))}
     </div>
   )
 }
@@ -167,10 +135,14 @@ export function Mat({
   const tp = turnPlayerOf(game.setup, game.turn)
   const active = tp === side
   const inAttack = game.step === 'attack'
+  const turnSteps = stepsForTurn(game.setup.format, game.turn)
+  const canAttack = active && turnSteps.includes('attack') && turnSteps.indexOf(game.step) <= turnSteps.indexOf('attack')
 
   /** 上スワイプ（疲労系）の内容：状況でアタック／ブロック／疲労／回復を出し分ける */
   const upAction = (s: Spirit): { label: string; ev: GameEvent } => {
     if (s.exhausted) return { label: '回復', ev: { type: 'exhaust', side, id: s.id, state: 'ready' } }
+    // 自分のターンのメイン（アタックのあるターン）で上スワイプ＝アタック（アタックステップへ自動で進む）
+    if (canAttack && s.kind !== 'nexus') return { label: 'アタック', ev: { type: 'exhaust', side, id: s.id, state: 'exhausted', reason: 'attack' } }
     if (inAttack && s.kind !== 'nexus')
       return active
         ? { label: 'アタック', ev: { type: 'exhaust', side, id: s.id, state: 'exhausted', reason: 'attack' } }
@@ -359,7 +331,9 @@ export function Mat({
         ) : (
           player.spirits.length > 0 && <p className="field-hint">
               {mode === 'gesture'
-                ? '↑疲労・回復／↓破壊／← BP− ／ BP＋ →／左右タップ：コア／長押し：詳細'
+                ? core
+                  ? '↑アタック（できないときは疲労）／↓破壊／← BP− ／ BP＋ →／左右タップ：コア／長押し：詳細'
+                  : '↑アタック（できないときは疲労）／↓破壊／← BP− ／ BP＋ →／長押し：詳細'
                 : 'タップ：選んで操作／長押し：疲労・回復'}
             </p>
         )}

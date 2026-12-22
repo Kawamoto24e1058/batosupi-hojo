@@ -8,7 +8,6 @@ export async function startMain(page: Page, core = true) {
   if (core) await page.getByRole('button', { name: /コアも管理/ }).click()
   await page.getByRole('button', { name: /自分が先攻/ }).click()
   await page.getByRole('button', { name: 'わかった' }).click()
-  await page.getByRole('button', { name: 'メインへ ▶' }).click()
 }
 
 export async function summon(page: Page, bp: string, name?: string) {
@@ -39,11 +38,10 @@ export async function longPress(page: Page, card: Locator) {
   await page.mouse.up()
 }
 
-/** 自分のターン3のアタックステップまで進める */
+/** 自分のターン3のメインまで進める（アタックはスピリットを上スワイプすると自動でアタックステップへ） */
 export async function toMyAttack(page: Page) {
   await page.getByRole('button', { name: /^ターン終了/ }).click()
   await page.getByRole('button', { name: /^ターン終了/ }).click()
-  await page.getByRole('button', { name: '⚔ アタックへ' }).click()
 }
 
 export const myCards = (page: Page) => page.locator('.field-cards .card:not(.add)')

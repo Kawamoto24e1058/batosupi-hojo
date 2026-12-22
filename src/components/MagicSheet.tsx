@@ -41,7 +41,7 @@ export function MagicSheet({
 }) {
   const { coreEnabled } = game.setup
   const [side, setSide] = useState<Side>(initialSide)
-  const [timing, setTiming] = useState<'main' | 'flash'>(game.step === 'attack' ? 'flash' : 'main')
+  const [timing, setTiming] = useState<'main' | 'flash'>(game.battle ? 'flash' : 'main')
   const [name, setName] = useState('')
   const [cost, setCost] = useState(0)
   const [reduce, setReduce] = useState<Reduce | undefined>(undefined)

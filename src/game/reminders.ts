@@ -35,7 +35,8 @@ export function expiringMods(g: GameState, scope: 'turn' | 'battle'): Expiring[]
 
 /** 【メイン】は自分のメインステップだけ、【フラッシュ】は自分のメインか、どちらかのアタックステップのフラッシュタイミング（12-2-1-4/5） */
 export function magicTimingOk(g: GameState, side: Side, timing: 'main' | 'flash'): boolean {
-  const myMain = turnPlayerOf(g.setup, g.turn) === side && (g.step === 'main' || g.step === 'main2')
+  // バトルのないアタックステップで【メイン】を使うと、第2メインへ自動で進む
+  const myMain = turnPlayerOf(g.setup, g.turn) === side && (g.step === 'main' || g.step === 'main2' || (g.step === 'attack' && !g.battle))
   return timing === 'main' ? myMain : myMain || g.step === 'attack'
 }
 

@@ -113,6 +113,8 @@ export default function App() {
           onStart={(s) => {
             store.setPrefs({ lastCore: s.coreEnabled })
             store.startMatch(s)
+            // 最初のメインステップまで自動で進める（ステップは基本的に操作から自動で進む）
+            store.dispatch({ type: 'nextStep', until: 'main' })
           }}
           onRoom={() => setPanel({ kind: 'room' })}
         />

@@ -7,7 +7,7 @@ export function GuideSheet({ onClose }: { onClose: () => void }) {
       <section>
         <div className="guide">
           <div className="guide-card">
-            <span className="g g-up">↑ 疲労・回復<small>アタックステップではアタック／ブロック</small></span>
+            <span className="g g-up">↑ アタック・ブロック<small>アタックできないときは疲労・回復</small></span>
             <span className="g g-left">← BP−</span>
             <span className="g g-right">BP＋ →</span>
             <span className="g g-tl">左タップ<br />コア−1</span>
@@ -21,6 +21,7 @@ export function GuideSheet({ onClose }: { onClose: () => void }) {
           <li>フィールドの上に、場のシンボル数を色ごとに表示します（手札を出すときの軽減の目安）。「色なし」を押すとその場で色を付けられます。</li>
           <li>細かい設定（色・シンボル数・《真界放》など）は「くわしく」「その他」に畳んであり、必要なときだけ開けば大丈夫です。</li>
           <li>左右スワイプで BP の値を選ぶパネルが出ます（右：上げる／左：下げる）。1タップで確定。設定で「引いた長さで決める」にも変えられます。</li>
+          <li>押すのは「ターン終了」だけ。自分のターンにスピリットを上スワイプするとアタックになり、アタックステップへ自動で進みます。バトルのあとに召喚や【メイン】を使うと第2メインへ自動で進みます。相手のターン中でもコアの移動や召喚などの入力はいつでもできます。</li>
           <li>BP修整の期限は、アタックステップ中は「バトル中」、それ以外は「ターン終了まで」。値を選ぶパネルか、上のバーの期限ボタンで変更できます。</li>
           <li>
             <b>コアはつまんで動かせます</b>：ライフ・リザーブ・トラッシュ・カードの上のコアを押したまま、移したい場所で離すと1個移ります。

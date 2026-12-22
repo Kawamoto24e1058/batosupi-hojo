@@ -141,3 +141,31 @@ describe('コア', () => {
     expect(r.state.players.me.spirits[0].cores).toBe(0)
   })
 })
+
+describe('ステップの自動進行', () => {
+  const sp = (side: 'me' | 'opp', id: string): GameEvent => ({ type: 'addSpirit', side, id, name: id, baseBP: 3000, cores: 1 })
+  // 自分先攻：ターン3（自分）のメインまで
+  const toT3: GameEvent[] = [{ type: 'nextStep', until: 'main' }, sp('me', 'a'), { type: 'nextStep', until: 'main' }, { type: 'nextStep', until: 'main' }]
+
+  it('メインでアタックするとアタックステップへ、バトル後の召喚で第2メインへ', () => {
+    const atk = replay(DEFAULT_SETUP, [...toT3, { type: 'exhaust', side: 'me', id: 'a', state: 'exhausted', reason: 'attack' }])
+    expect(atk.state.step).toBe('attack')
+    expect(atk.state.battle?.attacker.id).toBe('a')
+    const done = replay(DEFAULT_SETUP, [...toT3, { type: 'exhaust', side: 'me', id: 'a', state: 'exhausted', reason: 'attack' }, { type: 'endBattle' }, sp('me', 'b')])
+    expect(done.state.step).toBe('main2')
+    expect(done.state.players.me.spirits).toHaveLength(2)
+  })
+
+  it('バトル中の召喚（フラッシュの効果など）や相手の操作ではステップを進めない', () => {
+    const base: GameEvent[] = [...toT3, { type: 'exhaust', side: 'me', id: 'a', state: 'exhausted', reason: 'attack' }]
+    expect(replay(DEFAULT_SETUP, [...base, sp('me', 'b')]).state.step).toBe('attack')
+    expect(replay(DEFAULT_SETUP, [...base, { type: 'endBattle' }, sp('opp', 'x')]).state.step).toBe('attack')
+  })
+
+  it('相手のターン中でも自分の場の入力（召喚・コア）はそのまま受け付ける', () => {
+    const { state } = replay(DEFAULT_SETUP, [{ type: 'nextStep', until: 'main' }, { type: 'nextStep', until: 'main' }, sp('me', 'b'), { type: 'spiritCore', side: 'me', id: 'b', delta: 1 }])
+    expect(state.turn).toBe(2)
+    expect(state.step).toBe('main')
+    expect(state.players.me.spirits[0].cores).toBe(2)
+  })
+})

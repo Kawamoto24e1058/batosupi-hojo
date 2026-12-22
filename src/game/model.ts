@@ -380,9 +380,36 @@ function syncTodos(before: GameState, after: GameState, notes: string[]): GameSt
   return { ...after, todos: [...keep, ...add], todoSeq: seq }
 }
 
+/**
+ * 操作からステップを自動で進める（ステップを手で進めなくてよいように）。
+ * - ターンプレイヤーのアタック → アタックステップへ
+ * - アタックステップでバトルがないときの召喚・配置・【メイン】のマジックや効果 → 第2メインステップへ
+ * それ以外の操作は、いつでも（相手のターンでも）そのまま受け付ける（入力の追いつき・コアの整理のため）。
+ */
+function autoStep(state: GameState, ev: GameEvent, notes: string[]): GameState {
+  const tp = turnPlayerOf(state.setup, state.turn)
+  if (!('side' in ev) || ev.side !== tp) return state
+  const steps = stepsForTurn(state.setup.format, state.turn)
+  const at = steps.indexOf(state.step)
+  const goTo = (to: StepId) => {
+    const ti = steps.indexOf(to)
+    if (ti < 0 || ti <= at) return state
+    let next = state
+    for (let k = 0; k < 10 && next.step !== to; k++) next = advanceOnce(next, notes)
+    return next
+  }
+  if (ev.type === 'exhaust' && ev.reason === 'attack') return goTo('attack')
+  if (state.step !== 'attack' || state.battle) return state
+  const mainEffect =
+    ev.type === 'useEffect' &&
+    state.players[ev.side].spirits.find((x) => x.id === ev.id)?.effects?.some((e) => e.id === ev.effectId && e.kind === 'trigger' && e.on === 'main')
+  if (ev.type === 'addSpirit' || (ev.type === 'useMagic' && ev.timing === 'main') || mainEffect) return goTo('main2')
+  return state
+}
+
 function applyOne(state: GameState, ev: GameEvent): ApplyResult {
   const notes: string[] = []
-  const s = state
+  const s = autoStep(state, ev, notes)
   switch (ev.type) {
     case 'nextStep': {
       let next = advanceOnce(s, notes)

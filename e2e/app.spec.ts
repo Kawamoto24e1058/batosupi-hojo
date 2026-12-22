@@ -79,7 +79,6 @@ test('マイカード：自動で覚えて次の対戦で効果ごと出せる',
   await page.getByRole('button', { name: '新しい対戦', exact: true }).click()
   await page.getByRole('button', { name: /破棄して新しく/ }).click()
   await page.getByRole('button', { name: /自分が先攻/ }).click()
-  await page.getByRole('button', { name: 'メインへ ▶' }).click()
   await page.getByRole('button', { name: /スピリットを召喚/ }).first().click()
   await page.getByLabel('名前').fill('炎')
   await page.locator('.my-cards .btn').first().click()

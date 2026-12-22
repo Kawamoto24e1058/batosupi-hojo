@@ -3054,3 +3054,28 @@ body.drag-opp .mat.opp [data-drop] {
   min-width: 5em;
   font-weight: 700;
 }
+
+/* ターン表示は1行：「○○のターン 🪄 📌 ［ターン終了］」（ステップは操作から自動で進む） */
+.zone.seq.turnbar {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+.zone.seq.turnbar .turn-info {
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.zone.seq.turnbar .end-turn {
+  white-space: nowrap;
+  flex: 1 1 auto;
+  width: auto;
+  max-width: 320px;
+  min-height: 48px;
+  margin: 0 0 0 auto;
+  justify-content: center;
+}
+.turn-info .my-turn {
+  font-weight: 800;
+}

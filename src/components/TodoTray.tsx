@@ -11,7 +11,7 @@ export function TodoTray({ game, dispatch, onApply }: { game: GameState; dispatc
   const [open, setOpen] = useState(true)
   const todos = game.todos ?? []
   const expiring = expiringMods(game, game.battle ? 'battle' : 'turn')
-  const inMain = game.step === 'main' || game.step === 'main2'
+  const inMain = game.step === 'main' || game.step === 'main2' || (game.step === 'attack' && !game.battle)
   // 自分のメインで使える効果（【メイン】と【フラッシュ】）
   const acts = inMain ? [...activatable(game, 'main', [turnPlayerOf(game.setup, game.turn)]), ...activatable(game, 'flash', [turnPlayerOf(game.setup, game.turn)])] : []
   if (todos.length === 0 && expiring.length === 0 && acts.length === 0) return null
