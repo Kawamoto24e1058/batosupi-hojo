@@ -40,6 +40,8 @@ export interface Spirit extends CardDef {
   used?: Record<string, number>
   /** 自分で使う効果を最後に使ったバトルの番号（1バトルに1回の判定） */
   usedBattle?: Record<string, number>
+  /** かんたん（コア管理オフ）のときにカードの Lv を押して選んだ Lv */
+  lv?: number
 }
 
 export interface PlayerState {
@@ -78,6 +80,8 @@ export interface Setup {
   reserve: number
   coreEnabled: boolean
   format: Format
+  /** ターン開始の作業（ドロー1枚・コア+1 など）をお知らせする */
+  turnReminder?: boolean
 }
 
 export const DEFAULT_SETUP: Setup = {
@@ -128,7 +132,8 @@ export type GameEvent =
   | { type: 'todoDone'; id: string }
   /** 手書きのメモ（相手の効果など、登録していないことの忘れ防止） */
   | { type: 'todoAdd'; side: Side; text: string; expiry: Expiry }
-  | { type: 'editSpirit'; side: Side; id: string; name?: string; baseBP?: number }
+  /** lv：かんたん（コア管理オフ）のときに選んだ Lv */
+  | { type: 'editSpirit'; side: Side; id: string; name?: string; baseBP?: number; lv?: number }
   | { type: 'addMod'; side: Side; id: string; modId: string; value: number; expiry: Expiry }
   | { type: 'removeMod'; side: Side; id: string; modId: string }
   | { type: 'exhaust'; side: Side; id: string; state: ExState; reason?: 'attack' | 'block' }
@@ -365,7 +370,8 @@ function syncTodos(before: GameState, after: GameState, notes: string[]): GameSt
   // メインステップに入った（ターン開始〜リフレッシュを通過した）ときの実物側の作業
   const steps = stepsForTurn(after.setup.format, after.turn)
   const fromStart = before.turn !== after.turn || steps.indexOf(before.step) < steps.indexOf('main')
-  if (after.step === 'main' && fromStart) {
+  // ターン開始の作業（ドロー・コア+1）のお知らせは、設定でオンにしたときだけ
+  if (after.setup.turnReminder && after.step === 'main' && fromStart) {
     const tp = turnPlayerOf(after.setup, after.turn)
     const work = ['ドロー1枚', steps.includes('core') ? 'コア+1' : '', after.turn > 1 ? '回復・トラッシュのコアをリザーブへ' : ''].filter(Boolean)
     add.push(mk(`${nameOf(after.setup, tp)}のターン開始：${work.join('・')}（実物も）`, 'turn', 'step'))
@@ -510,6 +516,7 @@ function applyOne(state: GameState, ev: GameEvent): ApplyResult {
           ...sp,
           name: ev.name ?? sp.name,
           baseBP: ev.baseBP ?? sp.baseBP,
+          ...(ev.lv !== undefined ? { lv: ev.lv } : {}),
         })),
         notes,
       }

@@ -27,12 +27,13 @@ const hasDef = (c?: CardDef) =>
   Object.entries(c).some(([k, v]) => k !== 'cost' && k !== 'reduce' && k !== 'kind' && k !== 'color' && v !== undefined && !(Array.isArray(v) && v.length === 0))
 
 /** pay：いまのフィールドで実際に払うコスト（軽減後）。違えば「コスト5→3」と出す */
-export function quickLabel(spec: SummonSpec, pay?: number): { label: string; sub: string } {
+/** core=false（かんたん）のときはコスト・コアを出さない */
+export function quickLabel(spec: SummonSpec, pay?: number, core = true): { label: string; sub: string } {
   const nexus = spec.card?.kind === 'nexus'
   const cost = spec.cost > 0 ? (pay !== undefined && pay !== spec.cost ? `コスト${spec.cost}→${pay}` : `コスト${spec.cost}`) : ''
   return {
     label: spec.name ?? (nexus ? 'ネクサス' : `BP${spec.baseBP}`),
-    sub: [spec.name && !nexus ? `BP${spec.baseBP}` : '', cost, `●${spec.cores}`].filter(Boolean).join(' '),
+    sub: [spec.name && !nexus ? `BP${spec.baseBP}` : '', core ? cost : '', core ? `●${spec.cores}` : ''].filter(Boolean).join(' '),
   }
 }
 

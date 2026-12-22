@@ -106,7 +106,14 @@ export default function App() {
   if (!game || !match) {
     return (
       <>
-        <SetupScreen onStart={store.startMatch} onRoom={() => setPanel({ kind: 'room' })} />
+        <SetupScreen
+          coreDefault={prefs.lastCore}
+          onStart={(s) => {
+            store.setPrefs({ lastCore: s.coreEnabled })
+            store.startMatch(s)
+          }}
+          onRoom={() => setPanel({ kind: 'room' })}
+        />
         {room && <p className="setup-room">ルーム {room.code} に参加中：だれかが対戦を開始すると全員の画面に表示されます</p>}
         <details className="setup-cards">
           <summary>マイカード（{prefs.myCards.length}件）を別の端末とやりとり</summary>
@@ -180,7 +187,7 @@ export default function App() {
     // ボタンには、いまのフィールドで払うコスト（軽減後）を出す
     return [...recent, ...myQuick].slice(0, 6).map((q) => ({
       ...q,
-      ...quickLabel(q.spec, coreEnabled ? costCalc(game, side, q.spec.cost, q.spec.card?.reduce).pay : undefined),
+      ...quickLabel(q.spec, coreEnabled ? costCalc(game, side, q.spec.cost, q.spec.card?.reduce).pay : undefined, coreEnabled),
     }))
   }
 

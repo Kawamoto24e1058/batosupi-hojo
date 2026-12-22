@@ -1,10 +1,11 @@
 import type { Locator, Page } from '@playwright/test'
 
-/** 新しい対戦を「自分が先攻」で始め、メインステップまで進める */
-export async function startMain(page: Page) {
+/** 新しい対戦を「自分が先攻」で始め、メインステップまで進める（core=false は かんたん） */
+export async function startMain(page: Page, core = true) {
   await page.goto('/')
   await page.evaluate(() => localStorage.clear())
   await page.reload()
+  if (core) await page.getByRole('button', { name: /コアも管理/ }).click()
   await page.getByRole('button', { name: /自分が先攻/ }).click()
   await page.getByRole('button', { name: 'わかった' }).click()
   await page.getByRole('button', { name: 'メインへ ▶' }).click()

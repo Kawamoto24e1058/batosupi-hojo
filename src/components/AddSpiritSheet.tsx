@@ -68,6 +68,12 @@ export function AddSpiritSheet({
   const [cores, setCores] = useState(nexus ? 0 : Math.min(1, reserve))
   const [manage, setManage] = useState(false)
   const [color, setColor] = useState<CardColor | undefined>(undefined)
+  // かんたん：Lv ごとの BP（任意）。入れるとカードの Lv を押すだけで BP が変わる
+  const [lvText, setLvText] = useState('')
+  const lvBPs = lvText
+    .split(/[,、\s/]+/)
+    .map((x) => Number(x.replace(/[^\d]/g, '')))
+    .filter((n) => n > 0)
   const q = name.trim()
   const all = myCards.filter((c) => (c.def.kind === 'nexus') === nexus)
   // 名前を入れると、覚えているカードをしぼり込む
@@ -85,9 +91,10 @@ export function AddSpiritSheet({
     setReduce(k.def.reduce ?? undefined)
     setColor(k.def.color ?? undefined)
     if (k.def.lvCosts?.[0] !== undefined) setCores(k.def.lvCosts[0])
+    setLvText((k.def.lvBPs ?? []).join(', '))
   }
 
-  const add = (baseBP: number) => {
+  const add = (baseBP: number, withLv = false) => {
     const base = known ? { ...known.def } : nexus ? { kind: 'nexus' as const } : {}
     const card: CardDef = { ...base, ...(color ? { color } : {}) }
     if (coreEnabled) {
@@ -97,6 +104,7 @@ export function AddSpiritSheet({
       if (reduce) card.reduce = reduce
       else delete card.reduce
     }
+    if (withLv) card.lvBPs = lvBPs
     onAdd({
       name: q || (nexus ? 'ネクサス' : undefined),
       baseBP,
@@ -131,7 +139,7 @@ export function AddSpiritSheet({
           <div className="presets my-cards">
             {cards.map((c) => {
               const spec: SummonSpec = { name: c.name, baseBP: c.baseBP, cost: c.def.cost ?? 0, cores: c.def.lvCosts?.[0] ?? (c.def.kind === 'nexus' ? 0 : 1), card: c.def }
-              const q = quickLabel(spec, coreEnabled ? costCalc(game, side, spec.cost, c.def.reduce).pay : undefined)
+              const q = quickLabel(spec, coreEnabled ? costCalc(game, side, spec.cost, c.def.reduce).pay : undefined, coreEnabled)
               return (
                 <span key={c.id} className="my-card">
                   <button className="btn" onClick={() => (onAdd(spec), onClose())} disabled={manage}>
@@ -181,6 +189,27 @@ export function AddSpiritSheet({
             <Chips label="置くコア" values={CORES} value={cores} max={Math.max(0, reserve - pay)} onPick={setCores} />
           </section>
         </>
+      )}
+
+      {!coreEnabled && !nexus && (
+        <section className="compact">
+          <h3>
+            Lv ごとの BP <span className="muted small">（任意。入れるとカードの「Lv」を押すだけで BP が変わります）</span>
+          </h3>
+          <div className="row">
+            <input
+              className="input"
+              inputMode="numeric"
+              placeholder="例 3000, 5000, 8000"
+              value={lvText}
+              onChange={(e) => setLvText(e.target.value)}
+              aria-label="LvごとのBP"
+            />
+            <button className="btn primary" disabled={lvBPs.length < 2} onClick={() => add(lvBPs[0], true)}>
+              Lv1で召喚
+            </button>
+          </div>
+        </section>
       )}
 
       {nexus ? (

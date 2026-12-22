@@ -32,6 +32,8 @@ export interface Prefs {
   myCards: SavedCard[]
   /** 名前を付けて使ったマジック（自動で覚える） */
   myMagics: LearnedMagic[]
+  /** 前回選んだ「コアも管理」（初回は かんたん） */
+  lastCore: boolean
   /** 操作ガイドを見たか */
   guideSeen: boolean
 }
@@ -51,7 +53,7 @@ interface Persisted {
 
 const KEY = 'bp-tracker:v2'
 const OLD_KEY = 'bp-tracker:v1'
-const DEFAULT_PREFS: Prefs = { lastExpiry: 'turnEnd', layout: 'auto', controls: 'gesture', bpInput: 'pick', myCards: [], myMagics: [], guideSeen: false }
+const DEFAULT_PREFS: Prefs = { lastExpiry: 'turnEnd', layout: 'auto', controls: 'gesture', bpInput: 'pick', myCards: [], myMagics: [], lastCore: false, guideSeen: false }
 
 function load(): Persisted {
   try {

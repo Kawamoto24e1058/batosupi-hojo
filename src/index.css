@@ -2937,3 +2937,49 @@ body.drag-opp .mat.opp [data-drop] {
   font-size: 1.35em;
   color: var(--accent, #ffd34d);
 }
+
+/* かんたん（コア管理オフ）：カードの Lv を押して変える */
+.card-lvpick {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid rgb(255 255 255 / 0.5);
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font-weight: 900;
+  font-size: 0.95rem;
+  line-height: 1.1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.card-lvpick small {
+  font-size: 0.5rem;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.setup-mode .seg-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+}
+.setup-mode .seg-item small {
+  font-size: 0.7rem;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+/* スマホ：フィールドがつぶれて選んだカードが見えなくならないよう、カード1段分の高さは必ず確保する（はみ出た分はスクロール） */
+@media (max-width: 700px) {
+  .board.single .mat > .zone.field {
+    min-height: calc(var(--ch) + 100px);
+  }
+}

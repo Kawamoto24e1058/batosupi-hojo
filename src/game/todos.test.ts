@@ -13,15 +13,21 @@ const toTurn3: GameEvent[] = [
 ]
 
 describe('やること（忘れ防止）', () => {
-  it('メインに入るとターン開始の作業が出て、ステップを進めると消える', () => {
+  const TR = { ...DEFAULT_SETUP, turnReminder: true }
+  it('ターン開始のお知らせは初期設定ではオフ', () => {
     const { state } = replay(DEFAULT_SETUP, [{ type: 'nextStep', until: 'main' }])
+    expect(state.todos?.some((t) => t.kind === 'turn')).toBeFalsy()
+  })
+
+  it('オンにするとメインに入るとターン開始の作業が出て、ステップを進めると消える', () => {
+    const { state } = replay(TR, [{ type: 'nextStep', until: 'main' }])
     expect(state.todos?.map((t) => t.text)).toEqual(['自分のターン開始：ドロー1枚（実物も）'])
-    const r2 = replay(DEFAULT_SETUP, [{ type: 'nextStep', until: 'main' }, { type: 'nextStep' }])
+    const r2 = replay(TR, [{ type: 'nextStep', until: 'main' }, { type: 'nextStep' }])
     expect(r2.state.todos?.some((t) => t.kind === 'turn')).toBe(false)
   })
 
   it('ターン終了で次のターンのメインまで進むと、そのターンの開始作業が出る', () => {
-    const { state } = replay(DEFAULT_SETUP, [{ type: 'nextStep', until: 'main' }, { type: 'nextStep', until: 'main' }])
+    const { state } = replay(TR, [{ type: 'nextStep', until: 'main' }, { type: 'nextStep', until: 'main' }])
     expect(state.todos?.map((t) => t.text)).toEqual(['相手のターン開始：ドロー1枚・コア+1・回復・トラッシュのコアをリザーブへ（実物も）'])
   })
 

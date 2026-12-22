@@ -116,3 +116,17 @@ describe('召喚コスト', () => {
     expect(log[0].text).toContain('コスト2')
   })
 })
+
+describe('かんたん（コア管理オフ）の Lv', () => {
+  const easy = { ...DEFAULT_SETUP, coreEnabled: false }
+  it('Lv を押して選ぶと、その Lv の BP と Lv条件の効果になる。登録した Lv の数を超えない', () => {
+    const fx = [{ id: 'e', kind: 'bp' as const, minLv: 2, cond: { t: 'always' as const }, target: 'self' as const, value: 1000 }]
+    const base = [add('a', 0, { card: { lvBPs: [3000, 5000], effects: fx } })]
+    const lv1 = evaluate(replay(easy, base).state).get(cardKey('me', 'a'))!
+    expect([lv1.lv, lv1.total]).toEqual([1, 3000])
+    const lv2 = evaluate(replay(easy, [...base, { type: 'editSpirit', side: 'me', id: 'a', lv: 2 }]).state).get(cardKey('me', 'a'))!
+    expect([lv2.lv, lv2.total]).toEqual([2, 6000])
+    const over = evaluate(replay(easy, [...base, { type: 'editSpirit', side: 'me', id: 'a', lv: 5 }]).state).get(cardKey('me', 'a'))!
+    expect(over.lv).toBe(2)
+  })
+})

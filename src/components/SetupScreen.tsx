@@ -3,19 +3,38 @@ import { DEFAULT_SETUP, type Setup, type Side } from '../game/model'
 import { Disclaimer } from './Disclaimer'
 
 /** スタート画面。先攻ボタンを押すだけで始められ、細かい設定は畳んでおく */
-export function SetupScreen({ onStart, onRoom }: { onStart: (s: Setup) => void; onRoom: () => void }) {
-  const [s, setS] = useState<Setup>(DEFAULT_SETUP)
+export function SetupScreen({ onStart, onRoom, coreDefault }: { onStart: (s: Setup) => void; onRoom: () => void; coreDefault: boolean }) {
+  const [s, setS] = useState<Setup>({ ...DEFAULT_SETUP, coreEnabled: coreDefault })
   const set = (p: Partial<Setup>) => setS((x) => ({ ...x, ...p }))
   const me = s.names.me.trim() || '自分'
   const opp = s.names.opp.trim() || '相手'
-  const start = (firstPlayer: Side) => onStart({ ...s, coreEnabled: true, firstPlayer, names: { me, opp } })
+  const start = (firstPlayer: Side) => onStart({ ...s, firstPlayer, names: { me, opp } })
 
   return (
     <main className="setup">
       <header className="setup-head">
         <h1>BPトラッカー</h1>
-        <p className="muted">対面対戦の BP・コア・ターンを記録する補助ツール（非公式）</p>
+        <p className="muted">対面対戦で見えにくい BP の増減・期限・効果を表示する補助ツール（非公式）</p>
       </header>
+
+      <section className="setup-mode">
+        <h2>どこまで入れる？</h2>
+        <div className="seg">
+          <button className={`btn seg-item ${!s.coreEnabled ? 'on' : ''}`} onClick={() => set({ coreEnabled: false })}>
+            かんたん
+            <small>BP・Lv・効果だけ</small>
+          </button>
+          <button className={`btn seg-item ${s.coreEnabled ? 'on' : ''}`} onClick={() => set({ coreEnabled: true })}>
+            コアも管理
+            <small>実物のコアがなくても遊べる</small>
+          </button>
+        </div>
+        <p className="muted small">
+          {s.coreEnabled
+            ? 'コア・リザーブ・コストもアプリで動かします。Lv はコアの数から自動、コストの軽減も自動です。'
+            : 'コアは実物で管理。アプリには自分のスピリットの BP・Lv・効果だけを入れます。Lv はカードを押して選びます。'}
+        </p>
+      </section>
 
       <section className="setup-start">
         <h2>どちらが先攻？</h2>

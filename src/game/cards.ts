@@ -139,9 +139,15 @@ export function lvCostsOf(s: Spirit): number[] {
   return isNexus(s) ? [0] : [1]
 }
 
-/** コア数から Lv を求める（0 = Lv1 コストを満たしていない）。コア管理オフのときは Lv1 扱い */
+/** 登録してある Lv の数（各Lvのコア数・各LvのBPの長い方） */
+export const maxLvOf = (s: Spirit) => Math.max(s.lvCosts?.length ?? 0, s.lvBPs?.length ?? 0, 1)
+
+/**
+ * コア数から Lv を求める（0 = Lv1 コストを満たしていない）。
+ * コア管理オフ（かんたん）のときは、カードの Lv を押して選んだ値（なければ Lv1）
+ */
 export function lvOf(s: Spirit, coreEnabled: boolean): number {
-  if (!coreEnabled) return 1
+  if (!coreEnabled) return Math.min(Math.max(s.lv ?? 1, 1), maxLvOf(s))
   let lv = 0
   const costs = lvCostsOf(s)
   costs.forEach((c, i) => {

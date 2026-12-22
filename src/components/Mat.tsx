@@ -233,6 +233,7 @@ export function Mat({
                 setPicking({ id: s.id, sign })
               }}
               onDetail={() => onDetail(s.id)}
+              onLv={(lv) => dispatch({ type: 'editSpirit', side, id: s.id, lv })}
               onSwipeUp={() => dispatch(upAction(s).ev)}
               onSwipeDown={() => {
                 if (s.id === selectedId) onSelect(null)
@@ -284,6 +285,7 @@ export function Mat({
                 setPicking({ id: s.id, sign })
               }}
               onDetail={() => onDetail(s.id)}
+              onLv={(lv) => dispatch({ type: 'editSpirit', side, id: s.id, lv })}
               onSwipeUp={() => dispatch(upAction(s).ev)}
               onSwipeDown={() => {
                 if (s.id === selectedId) onSelect(null)

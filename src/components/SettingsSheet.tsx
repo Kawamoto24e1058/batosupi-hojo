@@ -112,15 +112,22 @@ export function SettingsSheet({
         <h3>コアの記録</h3>
         <div className="seg">
           <button className={`btn seg-item ${setup.coreEnabled ? 'on' : ''}`} onClick={() => onSetup({ coreEnabled: true })}>
-            記録する（おすすめ）
+            記録する（コアも管理）
           </button>
           <button className={`btn seg-item ${!setup.coreEnabled ? 'on' : ''}`} onClick={() => onSetup({ coreEnabled: false })}>
-            記録しない（ライフ・BPだけ）
+            記録しない（かんたん）
           </button>
         </div>
         <p className="muted small">
-          実物のコアを使っていても、アプリ側でも数を記録しておくと Lv・自動消滅・召喚コストが正しく働きます。切り替えると操作ログから計算し直します。
+          記録すると Lv（コアの数から）・自動消滅・コストの軽減が自動で働きます。記録しないときは Lv をカードを押して選びます。切り替えると操作ログから計算し直します。
         </p>
+      </section>
+      <section>
+        <h3>ターン開始のお知らせ</h3>
+        <label className="row check">
+          <input type="checkbox" checked={!!setup.turnReminder} onChange={(e) => onSetup({ turnReminder: e.target.checked })} />
+          メインステップに入ったとき「ドロー1枚・コア+1」などを忘れ防止に出す
+        </label>
       </section>
       <section>
         <h3>対戦</h3>

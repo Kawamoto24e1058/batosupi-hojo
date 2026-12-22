@@ -1,4 +1,4 @@
-import type { CardEval } from '../game/cards'
+import { maxLvOf, type CardEval } from '../game/cards'
 import { useRef } from 'react'
 import { fmtSigned, type Side, type Spirit } from '../game/model'
 import { dropAttr } from './coreDragContext'
@@ -51,6 +51,7 @@ export function SpiritCard({
   onBPPick,
   onTap,
   onDetail,
+  onLv,
   onToggleExhaust,
   onSwipeUp,
   onSwipeDown,
@@ -77,6 +78,8 @@ export function SpiritCard({
   /** 中央タップ（dock モードではカード全体） */
   onTap: () => void
   onDetail: () => void
+  /** かんたん（コア管理オフ）：Lv を選ぶ */
+  onLv?: (lv: number) => void
   onToggleExhaust: () => void
   onSwipeUp: () => void
   onSwipeDown: () => void
@@ -117,7 +120,14 @@ export function SpiritCard({
   const bp = ev.total
   const diff = bp - ev.base
   const tone = diff > 0 ? 'up' : diff < 0 ? 'down' : ''
-  const lvRows = (spirit.lvCosts ?? []).map((cost, i) => ({ lv: i + 1, cost, bp: spirit.lvBPs?.[i] }))
+  // コア管理オフでは各LvのBPだけで表を作る（Lv はカードを押して選ぶ）
+  const maxLv = maxLvOf(spirit)
+  const lvRows = showCores
+    ? (spirit.lvCosts ?? []).map((cost, i) => ({ lv: i + 1, cost, bp: spirit.lvBPs?.[i] }))
+    : maxLv > 1
+      ? Array.from({ length: maxLv }, (_, i) => ({ lv: i + 1, cost: spirit.lvCosts?.[i], bp: spirit.lvBPs?.[i] }))
+      : []
+  const lvPick = !showCores && !!onLv && maxLv > 1
   // Lv1 コストを満たさず、ほかの操作をすると消滅する
   const depleting = showCores && !nexus && !spirit.noDeplete && ev.lv === 0
   const notes = ev.effects.filter((e) => e.effect.kind === 'note')
@@ -171,6 +181,20 @@ export function SpiritCard({
               />
             </div>
           )}
+          {lvPick && (
+            <button
+              className="card-lvpick"
+              aria-label={`Lv${ev.lv}。押すと Lv${(ev.lv % maxLv) + 1} にする`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                onLv!((ev.lv % maxLv) + 1)
+              }}
+            >
+              Lv{ev.lv}
+              <small>押して変更</small>
+            </button>
+          )}
           {(notes.length > 0 || triggers > 0) && (
             <div className="card-effects">
               {notes.map(({ effect, active }) => (
@@ -187,7 +211,7 @@ export function SpiritCard({
             {lvRows.map((r) => (
               <li key={r.lv} className={r.lv === ev.lv ? 'on' : ''}>
                 <span className="lv-n">Lv{r.lv}</span>
-                <span className="lv-c">●{r.cost}</span>
+                <span className="lv-c">{showCores ? `●${r.cost}` : ''}</span>
                 {!nexus && <span className="lv-bp">{r.bp ?? ''}</span>}
               </li>
             ))}

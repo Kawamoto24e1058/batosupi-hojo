@@ -64,7 +64,7 @@ test('忘れ防止：メモと期限', async ({ page }) => {
   await page.getByRole('button', { name: 'ブロックできない' }).click()
   await expect(page.locator('.todo-tray')).toContainText('ブロックできない')
   await page.locator('.end-turn').click()
-  await expect(page.locator('.todo-tray')).not.toContainText('ブロックできない')
+  await expect(page.locator('.todo-tray', { hasText: 'ブロックできない' })).toHaveCount(0)
 })
 
 test('マイカード：自動で覚えて次の対戦で効果ごと出せる', async ({ page }) => {
@@ -111,4 +111,17 @@ test('コストの自動軽減：フィールドのシンボルで軽減し、�
   // 名前を入れるとコスト・軽減が自動で入る
   await page.getByLabel('名前').fill('炎竜')
   await expect(page.getByRole('button', { name: '赤の軽減シンボル 2' })).toBeVisible()
+})
+
+test('かんたん：コアなしで Lv を押すと BP が変わる・ターン開始のお知らせは出ない', async ({ page }) => {
+  await startMain(page, false)
+  await page.getByRole('button', { name: /スピリットを召喚/ }).first().click()
+  await expect(page.getByRole('radiogroup', { name: 'コスト' })).toHaveCount(0)
+  await page.getByLabel('LvごとのBP').fill('3000, 5000')
+  await page.getByRole('button', { name: 'Lv1で召喚' }).click()
+  const card = myCards(page).first()
+  await expect(card.locator('.card-bp')).toHaveText('3000')
+  await card.getByRole('button', { name: /^Lv1/ }).click()
+  await expect(card.locator('.card-bp')).toHaveText('5000')
+  await expect(page.locator('.todo-tray')).toHaveCount(0)
 })
