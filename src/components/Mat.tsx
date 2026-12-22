@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { cardKey, maxLvOf, type CardEval } from '../game/cards'
+import { FieldSymbols } from './FieldSymbols'
 import { soulOf } from '../game/cores'
 import { dropAttr } from './coreDragContext'
 import type { QuickSummon, SummonSpec } from '../game/summon'
@@ -214,6 +215,7 @@ export function Mat({
 
       <div className="zone field">
         <div className="zone-label">フィールド</div>
+        <FieldSymbols game={game} side={side} dispatch={dispatch} />
         <div className="nexus-row">
           <span className="nexus-label">ネクサス</span>
           {nexuses.map((s) => (

@@ -148,3 +148,15 @@ test('かんたん：BPだけで召喚、Lvを押したときに1回だけBPを�
   await expect(page.locator('.bp-picker')).toBeVisible()
   await expect(card.locator('.card-bp')).toHaveText('5000')
 })
+
+test('フィールドのシンボル数を常に表示し、色なしはその場で色を付けられる', async ({ page }) => {
+  await startMain(page, false)
+  await summon(page, '3000')
+  await summon(page, '5000')
+  const fs = page.locator('.field-symbols')
+  await expect(fs).toContainText('色なし2')
+  await fs.getByRole('button', { name: /色なし/ }).click()
+  await fs.locator('.fs-assign .row').first().locator('.c-red').click()
+  await expect(fs).toContainText('赤1')
+  await expect(fs).toContainText('色なし1')
+})

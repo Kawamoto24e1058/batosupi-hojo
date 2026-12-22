@@ -197,7 +197,7 @@ export function SpiritCard({
               }}
             >
               Lv{ev.lv}
-              <small>{ev.lv < maxLv ? '押して変更' : '押してLvアップ'}</small>
+              <small>押してLv↑</small>
             </button>
           )}
           {(notes.length > 0 || triggers > 0) && (

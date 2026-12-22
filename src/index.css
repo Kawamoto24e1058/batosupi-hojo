@@ -2997,3 +2997,60 @@ body.drag-opp .mat.opp [data-drop] {
   color: var(--muted, #aab);
   font-size: 0.9rem;
 }
+
+/* フィールドのシンボル数（軽減の目安） */
+.field-symbols {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+}
+.fs-label {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.fs-chip {
+  --frame: #8a93ad;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 2px 8px;
+  border: 2px solid var(--frame);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--frame) 22%, transparent);
+  color: #fff;
+  font: inherit;
+}
+.fs-chip b {
+  font-size: 1.05rem;
+}
+.fs-chip.c-red { --frame: #e0484f; }
+.fs-chip.c-purple { --frame: #a15be0; }
+.fs-chip.c-green { --frame: #3dbb5c; }
+.fs-chip.c-white { --frame: #e8ecf5; }
+.fs-chip.c-yellow { --frame: #f2c531; }
+.fs-chip.c-blue { --frame: #3c8ff0; }
+.fs-chip.unknown {
+  border-style: dashed;
+  cursor: pointer;
+}
+.fs-chip.unknown small {
+  margin-left: 4px;
+  font-size: 0.65rem;
+  opacity: 0.8;
+}
+.fs-assign {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.35);
+}
+.fs-name {
+  min-width: 5em;
+  font-weight: 700;
+}
