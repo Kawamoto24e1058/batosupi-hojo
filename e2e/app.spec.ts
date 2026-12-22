@@ -148,16 +148,30 @@ test('かんたん：BPだけで召喚、Lvを押したときに1回だけBPを�
   await expect(card.locator('.card-bp')).toHaveText('5000')
 })
 
-test('フィールドのシンボル数を常に表示し、色なしはその場で色を付けられる', async ({ page }) => {
-  await startMain(page, false)
+test('フィールドのシンボル数：デッキの色・シンボル1で数え、違うカードだけあとで直す', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  // スタート画面で自分のデッキの色を「赤」に
+  await page.locator('.setup-deck .c-red').click()
+  await page.getByRole('button', { name: /自分が先攻/ }).first().click()
+  await page.getByRole('button', { name: 'わかった' }).click()
   await summon(page, '3000')
   await summon(page, '5000')
   const fs = page.locator('.field-symbols')
-  await expect(fs).toContainText('色なし2')
-  await fs.getByRole('button', { name: /色なし/ }).click()
-  await fs.locator('.fs-assign .row').first().locator('.c-red').click()
-  await expect(fs).toContainText('赤1')
-  await expect(fs).toContainText('色なし1')
+  await expect(fs).toContainText('赤2')
+  // 1枚を青・ダブルシンボルに直す
+  await fs.locator('.fs-bar').click()
+  const row = fs.locator('.fs-row').nth(1)
+  await row.locator('.c-blue').click()
+  await row.getByRole('button', { name: '◆2' }).click()
+  await expect(fs.locator('.fs-bar')).toContainText('赤1')
+  await expect(fs.locator('.fs-bar')).toContainText('青2')
+  // 次の対戦でも前回のデッキの色が選ばれている
+  await page.getByRole('button', { name: '設定', exact: true }).click()
+  await page.getByRole('button', { name: '新しい対戦', exact: true }).click()
+  await page.getByRole('button', { name: /破棄して新しく/ }).click()
+  await expect(page.locator('.setup-deck .c-red')).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('自分の場だけ：一度開いたあとはオフラインでも始めて使える', async ({ page, context }) => {

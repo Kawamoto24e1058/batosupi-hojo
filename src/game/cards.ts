@@ -316,6 +316,9 @@ const extraSymbols = (g: GameState, side: Side, s: Spirit) =>
     return a + (m ? Number(m[1]) : 0)
   }, 0)
 
+/** カードの色：カードに設定した色、なければデッキの色 */
+export const colorOf = (g: GameState, side: Side, s: Spirit): CardColor | undefined => s.color ?? g.setup.deckColors?.[side] ?? undefined
+
 export interface FieldSymbols {
   /** 色ごとのシンボル数 */
   byColor: Partial<Record<CardColor, number>>
@@ -330,7 +333,8 @@ export function fieldSymbols(g: GameState, side: Side): FieldSymbols {
   for (const s of g.players[side].spirits) {
     const n = (s.symbols ?? 1) + extraSymbols(g, side, s)
     if (n <= 0) continue
-    if (s.color) byColor[s.color] = (byColor[s.color] ?? 0) + n
+    const c = colorOf(g, side, s)
+    if (c) byColor[c] = (byColor[c] ?? 0) + n
     else unknown += n
   }
   return { byColor, unknown }

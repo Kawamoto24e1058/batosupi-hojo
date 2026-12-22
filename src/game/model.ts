@@ -1,4 +1,4 @@
-import { baseBPOf, effectChangeNotes, shouldDeplete, triggerNotes, type CardDef, type Reduce, type TriggerOn } from './cards'
+import { baseBPOf, effectChangeNotes, shouldDeplete, triggerNotes, type CardColor, type CardDef, type Reduce, type TriggerOn } from './cards'
 import { cardLeaves, LOC_LABEL, moveCores, soulOf, type CoreLoc, type SoulLoc, type SoulMode } from './cores'
 import { INITIAL_LIFE, INITIAL_RESERVE, STEP_LABEL, stepsForTurn, type Format, type StepId } from './rules'
 
@@ -82,6 +82,8 @@ export interface Setup {
   format: Format
   /** ターン開始の作業（ドロー1枚・コア+1 など）をお知らせする */
   turnReminder?: boolean
+  /** デッキの色。色を設定していないカードはこの色・シンボル1として数える（違うカードだけあとで変える） */
+  deckColors?: Partial<Record<Side, CardColor>>
 }
 
 export const DEFAULT_SETUP: Setup = {

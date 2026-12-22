@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cardKey, maxLvOf, type CardEval } from '../game/cards'
+import { cardKey, colorOf, maxLvOf, type CardEval } from '../game/cards'
 import { FieldSymbols } from './FieldSymbols'
 import { soulOf } from '../game/cores'
 import { dropAttr } from './coreDragContext'
@@ -210,6 +210,7 @@ export function Mat({
                 setPicking({ id: s.id, sign })
               }}
               onDetail={() => onDetail(s.id)}
+              color={colorOf(game, side, s)}
               onLv={(lv) => (lv <= maxLvOf(s) ? dispatch({ type: 'editSpirit', side, id: s.id, lv }) : onLvAsk(s.id, lv))}
               onSwipeUp={() => dispatch(upAction(s).ev)}
               onSwipeDown={() => {
@@ -262,6 +263,7 @@ export function Mat({
                 setPicking({ id: s.id, sign })
               }}
               onDetail={() => onDetail(s.id)}
+              color={colorOf(game, side, s)}
               onLv={(lv) => (lv <= maxLvOf(s) ? dispatch({ type: 'editSpirit', side, id: s.id, lv }) : onLvAsk(s.id, lv))}
               onSwipeUp={() => dispatch(upAction(s).ev)}
               onSwipeDown={() => {

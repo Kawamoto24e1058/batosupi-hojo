@@ -110,10 +110,13 @@ export default function App() {
       <>
         <SetupScreen
           coreDefault={prefs.lastCore}
+          deckDefault={prefs.lastDeckColor}
           roomCode={room?.code}
-          onStart={(s, usage) => {
+          onStart={(s0, usage, deckColor) => {
+            // デッキの色はこの端末の持ち主の席に入れる
+            const s = deckColor ? { ...s0, deckColors: { [room?.seat === 'opp' ? 'opp' : 'me']: deckColor } } : s0
             // 自分だけ＝自分側のみ表示、1台を2人で＝上下共有。ルームは端末の役割で決まる
-            store.setPrefs({ lastCore: s.coreEnabled, ...(usage === 'solo' ? { layout: 'single' as const } : usage === 'shared' ? { layout: 'shared' as const } : {}) })
+            store.setPrefs({ lastCore: s.coreEnabled, lastDeckColor: deckColor, ...(usage === 'solo' ? { layout: 'single' as const } : usage === 'shared' ? { layout: 'shared' as const } : {}) })
             store.startMatch(s)
             // 最初のメインステップまで自動で進める（ステップは基本的に操作から自動で進む）
             store.dispatch({ type: 'nextStep', until: 'main' })

@@ -1,4 +1,4 @@
-import { maxLvOf, type CardEval } from '../game/cards'
+import { maxLvOf, type CardColor, type CardEval } from '../game/cards'
 import { useRef } from 'react'
 import { fmtSigned, type Side, type Spirit } from '../game/model'
 import { dropAttr } from './coreDragContext'
@@ -52,6 +52,7 @@ export function SpiritCard({
   onTap,
   onDetail,
   onLv,
+  color,
   onToggleExhaust,
   onSwipeUp,
   onSwipeDown,
@@ -78,6 +79,8 @@ export function SpiritCard({
   /** 中央タップ（dock モードではカード全体） */
   onTap: () => void
   onDetail: () => void
+  /** 枠の色（カードの色、なければデッキの色） */
+  color?: CardColor
   /** かんたん（コア管理オフ）：Lv を選ぶ */
   onLv?: (lv: number) => void
   onToggleExhaust: () => void
@@ -151,7 +154,7 @@ export function SpiritCard({
       <div
         ref={ref}
         data-drop={showCores ? dropAttr(side, `card:${spirit.id}`) : undefined}
-        className={`card ${nexus ? 'nexus' : ''} ${spirit.color ? `c-${spirit.color}` : ''} ${depleting ? 'depleting' : ''} ${tone} ${selected ? 'selected' : ''} ${moveTarget ? 'move-target' : ''} ${gesture ? 'gesture' : ''}`}
+        className={`card ${nexus ? 'nexus' : ''} ${color ? `c-${color}` : ''} ${depleting ? 'depleting' : ''} ${tone} ${selected ? 'selected' : ''} ${moveTarget ? 'move-target' : ''} ${gesture ? 'gesture' : ''}`}
         role="button"
         tabIndex={0}
         aria-label={`${spirit.name}${nexus ? ' ネクサス' : ` BP ${bp}`}${spirit.heavy ? ' 重疲労' : spirit.exhausted ? ' 疲労中' : ''}`}

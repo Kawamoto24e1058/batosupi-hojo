@@ -3102,3 +3102,34 @@ body.drag-opp .mat.opp [data-drop] {
 .muted.small.center {
   text-align: center;
 }
+
+.fs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.fs-edit {
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  text-decoration: underline;
+}
+.fs-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+.fs-count .chip {
+  min-width: 40px;
+}

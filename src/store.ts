@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { CardDef } from './game/cards'
+import type { CardColor, CardDef } from './game/cards'
 import type { LearnedMagic } from './game/learn'
 import { replay, type Expiry, type GameEvent, type Setup } from './game/model'
 import { RoomClient, randomCode, type ConnStatus } from './sync/client'
@@ -32,6 +32,8 @@ export interface Prefs {
   myCards: SavedCard[]
   /** 名前を付けて使ったマジック（自動で覚える） */
   myMagics: LearnedMagic[]
+  /** 前回選んだ自分のデッキの色 */
+  lastDeckColor?: CardColor
   /** 前回選んだ「コアも管理」（初回は かんたん） */
   lastCore: boolean
   /** 操作ガイドを見たか */

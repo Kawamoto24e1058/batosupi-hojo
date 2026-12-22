@@ -1,4 +1,4 @@
-import { COLOR_LABEL, COLORS, costCalc, fieldSymbols, type CardColor, type Reduce } from '../game/cards'
+import { COLOR_LABEL, COLORS, colorOf, costCalc, fieldSymbols, type CardColor, type Reduce } from '../game/cards'
 import { ColorChips } from './ColorChips'
 import type { GameState, Side } from '../game/model'
 
@@ -64,7 +64,7 @@ export function CostPreview({
           色が分からないカードがあり、軽減が少なく出ている可能性があります。色を押すとすぐ計算し直します。
           {onColor &&
             game.players[side].spirits
-              .filter((s) => !s.color)
+              .filter((s) => !colorOf(game, side, s))
               .map((s) => (
                 <div key={s.id} className="row">
                   <b>{s.name}</b>

@@ -73,3 +73,14 @@ describe('マジックを覚える', () => {
     expect(recentMagics(evs, 'me')[0]).toMatchObject({ cost: 4, reduce: { red: 2 } })
   })
 })
+
+describe('デッキの色', () => {
+  it('色を決めていないカードはデッキの色・シンボル1で数え、カードの色・シンボル数が優先', () => {
+    const setup = { ...DEFAULT_SETUP, deckColors: { me: 'red' as const } }
+    const { state } = replay(setup, [add('a', undefined), add('b', undefined), add('c', { color: 'blue', symbols: 2 }), add('d', { color: null })])
+    const f = fieldSymbols(state, 'me')
+    expect(f.byColor).toEqual({ red: 3, blue: 2 })
+    expect(f.unknown).toBe(0)
+    expect(costCalc(state, 'me', 5, { red: 2 }).pay).toBe(3)
+  })
+})

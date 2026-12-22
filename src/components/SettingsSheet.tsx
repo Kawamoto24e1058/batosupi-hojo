@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { nameOf, type Setup } from '../game/model'
 import type { BPInput, ControlMode, LayoutMode } from '../store'
 import { Disclaimer } from './Disclaimer'
+import { ColorChips } from './ColorChips'
 import { Sheet } from './Sheet'
 import { MyCardsTransfer } from './MyCardsTransfer'
 import type { LearnedCard } from '../game/learn'
@@ -121,6 +122,22 @@ export function SettingsSheet({
         <p className="muted small">
           記録すると Lv（コアの数から）・自動消滅・コストの軽減が自動で働きます。記録しないときは Lv をカードを押して選びます。切り替えると操作ログから計算し直します。
         </p>
+      </section>
+      <section>
+        <h3>デッキの色</h3>
+        <p className="muted small">色を決めていないカードは、この色・シンボル1として数えます（軽減の目安）。</p>
+        {(['me', 'opp'] as const).map((sd) => (
+          <div key={sd} className="row">
+            <span className="fs-name">{nameOf(setup, sd)}</span>
+            <ColorChips value={setup.deckColors?.[sd]} onPick={(c) => {
+                // undefined は同期で消えるので、外すときはキーごと消す
+                const next = { ...setup.deckColors }
+                if (c) next[sd] = c
+                else delete next[sd]
+                onSetup({ deckColors: next })
+              }} />
+          </div>
+        ))}
       </section>
       <section>
         <h3>ターン開始のお知らせ</h3>

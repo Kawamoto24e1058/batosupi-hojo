@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { DEFAULT_SETUP, type Setup, type Side } from '../game/model'
+import type { CardColor } from '../game/cards'
+import { ColorChips } from './ColorChips'
 import { Disclaimer } from './Disclaimer'
 
 /** 使い方：solo＝自分の場だけ（1台・オフライン可）／shared＝1台を2人で／room＝ルームでつないでリアルタイム反映 */
@@ -13,11 +15,14 @@ export function SetupScreen({
   onStart,
   onRoom,
   coreDefault,
+  deckDefault,
   roomCode,
 }: {
-  onStart: (s: Setup, usage: Usage) => void
+  onStart: (s: Setup, usage: Usage, deckColor?: CardColor) => void
   onRoom: () => void
   coreDefault: boolean
+  /** 前回の自分のデッキの色 */
+  deckDefault?: CardColor
   /** ルームに参加中ならそのコード */
   roomCode?: string
 }) {
@@ -25,7 +30,8 @@ export function SetupScreen({
   const set = (p: Partial<Setup>) => setS((x) => ({ ...x, ...p }))
   const me = s.names.me.trim() || '自分'
   const opp = s.names.opp.trim() || '相手'
-  const start = (firstPlayer: Side, usage: Usage) => onStart({ ...s, firstPlayer, names: { me, opp } }, usage)
+  const [deck, setDeck] = useState<CardColor | undefined>(deckDefault)
+  const start = (firstPlayer: Side, usage: Usage) => onStart({ ...s, firstPlayer, names: { me, opp } }, usage, deck)
   const startButtons = (usage: Usage) => (
     <div className="start-buttons">
       <button className="btn primary start-btn" onClick={() => start('me', usage)}>
@@ -61,6 +67,14 @@ export function SetupScreen({
             ? 'コア・リザーブ・コストもアプリで動かします。Lv はコアの数から自動、コストの軽減も自動です。'
             : 'コアは実物で管理。アプリには自分のスピリットの BP・Lv・効果だけを入れます。Lv はカードを押して選びます。'}
         </p>
+      </section>
+
+      <section className="setup-deck">
+        <h2>
+          自分のデッキの色 <span className="muted small">（軽減の目安に使います）</span>
+        </h2>
+        <ColorChips value={deck} onPick={setDeck} />
+        <p className="muted small">場のカードは「この色・シンボル1」として数えます。違う色やダブルシンボルのカードだけ、あとでフィールドの「シンボル」から直せます。</p>
       </section>
 
       {roomCode ? (
