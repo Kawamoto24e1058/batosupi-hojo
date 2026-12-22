@@ -110,15 +110,20 @@ export default function App() {
       <>
         <SetupScreen
           coreDefault={prefs.lastCore}
-          onStart={(s) => {
-            store.setPrefs({ lastCore: s.coreEnabled })
+          roomCode={room?.code}
+          onStart={(s, usage) => {
+            // 自分だけ＝自分側のみ表示、1台を2人で＝上下共有。ルームは端末の役割で決まる
+            store.setPrefs({ lastCore: s.coreEnabled, ...(usage === 'solo' ? { layout: 'single' as const } : usage === 'shared' ? { layout: 'shared' as const } : {}) })
             store.startMatch(s)
             // 最初のメインステップまで自動で進める（ステップは基本的に操作から自動で進む）
             store.dispatch({ type: 'nextStep', until: 'main' })
           }}
-          onRoom={() => setPanel({ kind: 'room' })}
+          onRoom={() => {
+            // ルームでは画面幅と端末の役割で表示を決める
+            if (prefs.layout === 'single') store.setPrefs({ layout: 'auto' })
+            setPanel({ kind: 'room' })
+          }}
         />
-        {room && <p className="setup-room">ルーム {room.code} に参加中：だれかが対戦を開始すると全員の画面に表示されます</p>}
         <details className="setup-cards">
           <summary>マイカード（{prefs.myCards.length}件）を別の端末とやりとり</summary>
           <MyCardsTransfer cards={prefs.myCards} onImport={(cards) => store.setPrefs({ myCards: mergeCards(prefs.myCards, cards) })} />
@@ -132,7 +137,8 @@ export default function App() {
   const seat = room?.seat
   let view: View
   if (seat === 'me' || seat === 'opp') view = 'single'
-  else if (prefs.layout === 'auto') view = wide ? (seat !== 'both' && touch ? 'shared' : 'display') : 'single'
+  // 「両方を表示」の端末では、自分だけ用の「自分側のみ」設定より役割を優先する
+  else if (prefs.layout === 'auto' || (seat === 'both' && prefs.layout === 'single')) view = wide ? (seat !== 'both' && touch ? 'shared' : 'display') : 'single'
   else view = prefs.layout
   const own: Side = seat === 'opp' ? 'opp' : 'me'
 

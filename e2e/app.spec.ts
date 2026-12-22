@@ -159,3 +159,21 @@ test('フィールドのシンボル数を常に表示し、色なしはその�
   await expect(fs).toContainText('赤1')
   await expect(fs).toContainText('色なし1')
 })
+
+test('自分の場だけ：一度開いたあとはオフラインでも始めて使える', async ({ page, context }) => {
+  await page.goto('/')
+  await page.evaluate(async () => {
+    localStorage.clear()
+    await navigator.serviceWorker.ready
+  })
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '自分の場だけ' })).toBeVisible()
+  await page.getByRole('button', { name: /自分が先攻/ }).click()
+  await page.getByRole('button', { name: 'わかった' }).click()
+  await summon(page, '5000')
+  await expect(myCards(page).first().locator('.card-bp')).toHaveText('5000')
+  await context.setOffline(false)
+})

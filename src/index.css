@@ -3079,3 +3079,26 @@ body.drag-opp .mat.opp [data-drop] {
 .turn-info .my-turn {
   font-weight: 800;
 }
+
+/* スタート画面：使い方ごとのブロック */
+.setup-start.usage {
+  text-align: left;
+}
+.setup-start.usage h2 {
+  margin-bottom: 2px;
+}
+.setup-start.usage.solo {
+  border-color: var(--accent);
+}
+.setup-shared {
+  margin-top: 10px;
+}
+.setup-shared > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding: 6px 0;
+}
+.muted.small.center {
+  text-align: center;
+}
