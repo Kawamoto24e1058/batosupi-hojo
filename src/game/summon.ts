@@ -1,4 +1,4 @@
-import type { CardDef } from './cards'
+import type { CardDef, Reduce } from './cards'
 import type { GameEvent, Side } from './model'
 
 /** 召喚・配置の内容（シートやすぐ出すボタンから） */
@@ -6,7 +6,10 @@ export interface SummonSpec {
   /** 省略時は「スピリットN」 */
   name?: string
   baseBP: number
+  /** カードに書かれたコスト（軽減前）。軽減は card.reduce とフィールドのシンボルから自動で計算する */
   cost: number
+  /** 《継召》など、シンボル以外の軽減 */
+  extra?: number
   cores: number
   card?: CardDef
 }
@@ -21,13 +24,15 @@ export interface QuickSummon {
 /** 名前付きで覚えるべき設定があるか（コストだけ・ネクサスだけなら名前は毎回振り直す） */
 const hasDef = (c?: CardDef) =>
   !!c &&
-  Object.entries(c).some(([k, v]) => k !== 'cost' && k !== 'kind' && k !== 'color' && v !== undefined && !(Array.isArray(v) && v.length === 0))
+  Object.entries(c).some(([k, v]) => k !== 'cost' && k !== 'reduce' && k !== 'kind' && k !== 'color' && v !== undefined && !(Array.isArray(v) && v.length === 0))
 
-export function quickLabel(spec: SummonSpec): { label: string; sub: string } {
+/** pay：いまのフィールドで実際に払うコスト（軽減後）。違えば「コスト5→3」と出す */
+export function quickLabel(spec: SummonSpec, pay?: number): { label: string; sub: string } {
   const nexus = spec.card?.kind === 'nexus'
+  const cost = spec.cost > 0 ? (pay !== undefined && pay !== spec.cost ? `コスト${spec.cost}→${pay}` : `コスト${spec.cost}`) : ''
   return {
     label: spec.name ?? (nexus ? 'ネクサス' : `BP${spec.baseBP}`),
-    sub: [spec.name && !nexus ? `BP${spec.baseBP}` : '', spec.cost > 0 ? `コスト${spec.cost}` : '', `●${spec.cores}`].filter(Boolean).join(' '),
+    sub: [spec.name && !nexus ? `BP${spec.baseBP}` : '', cost, `●${spec.cores}`].filter(Boolean).join(' '),
   }
 }
 
@@ -37,6 +42,8 @@ function bareCard(c?: CardDef): CardDef | undefined {
   const out: CardDef = {}
   if (c.kind === 'nexus') out.kind = 'nexus'
   if (c.color) out.color = c.color
+  if (c.cost) out.cost = c.cost
+  if (c.reduce) out.reduce = c.reduce
   return Object.keys(out).length ? out : undefined
 }
 
@@ -51,7 +58,8 @@ export function recentSummons(events: GameEvent[], side: Side, limit = 3): Quick
     const spec: SummonSpec = {
       name: named ? e.name : undefined,
       baseBP: e.baseBP,
-      cost: e.cost ?? 0,
+      // 軽減前のコスト（card.cost）があればそれを使い、出すときにいまのフィールドで計算し直す
+      cost: e.card?.cost ?? e.cost ?? 0,
       cores: e.cores,
       card: named ? e.card : bareCard(e.card),
     }
@@ -66,7 +74,9 @@ export function recentSummons(events: GameEvent[], side: Side, limit = 3): Quick
 export interface RecentMagic {
   key: string
   name: string
+  /** 軽減前のコスト */
   cost: number
+  reduce?: Reduce
   timing: 'main' | 'flash'
   soul?: boolean
 }
@@ -78,10 +88,11 @@ export function recentMagics(events: GameEvent[], side: Side, limit = 4): Recent
   for (let i = events.length - 1; i >= 0 && out.length < limit; i--) {
     const e = events[i]
     if (e.type !== 'useMagic' || e.side !== side) continue
-    const key = `${e.name}|${e.cost}|${e.timing}|${e.soul ? 1 : 0}`
+    const cost = e.base ?? e.cost
+    const key = `${e.name}|${cost}|${e.timing}|${e.soul ? 1 : 0}`
     if (seen.has(key)) continue
     seen.add(key)
-    out.push({ key, name: e.name, cost: e.cost, timing: e.timing, soul: e.soul })
+    out.push({ key, name: e.name, cost, reduce: e.reduce, timing: e.timing, soul: e.soul })
   }
   return out
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CardDef } from './game/cards'
+import type { LearnedMagic } from './game/learn'
 import { replay, type Expiry, type GameEvent, type Setup } from './game/model'
 import { RoomClient, randomCode, type ConnStatus } from './sync/client'
 import { applyOp, type Match, type Op } from './sync/ops'
@@ -29,6 +30,8 @@ export interface Prefs {
   controls: ControlMode
   bpInput: BPInput
   myCards: SavedCard[]
+  /** 名前を付けて使ったマジック（自動で覚える） */
+  myMagics: LearnedMagic[]
   /** 操作ガイドを見たか */
   guideSeen: boolean
 }
@@ -48,7 +51,7 @@ interface Persisted {
 
 const KEY = 'bp-tracker:v2'
 const OLD_KEY = 'bp-tracker:v1'
-const DEFAULT_PREFS: Prefs = { lastExpiry: 'turnEnd', layout: 'auto', controls: 'gesture', bpInput: 'pick', myCards: [], guideSeen: false }
+const DEFAULT_PREFS: Prefs = { lastExpiry: 'turnEnd', layout: 'auto', controls: 'gesture', bpInput: 'pick', myCards: [], myMagics: [], guideSeen: false }
 
 function load(): Persisted {
   try {

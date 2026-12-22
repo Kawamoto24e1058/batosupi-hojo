@@ -1,4 +1,4 @@
-import type { CardDef } from './cards'
+import type { CardDef, Reduce } from './cards'
 import type { Spirit } from './model'
 
 /** 覚える対象のカード（store の SavedCard と同じ形） */
@@ -12,7 +12,7 @@ export interface LearnedCard {
 /** 自動で付く名前（「スピリット3」「ネクサス」）は覚えない */
 export const isDefaultName = (name: string) => /^(スピリット|ネクサス)\d*$/.test(name.trim()) || !name.trim()
 
-const KEYS = ['kind', 'cost', 'lvCosts', 'lvBPs', 'noDeplete', 'effects', 'color', 'symbols', 'shinkaiho'] as const
+const KEYS = ['kind', 'cost', 'reduce', 'lvCosts', 'lvBPs', 'noDeplete', 'effects', 'color', 'symbols', 'shinkaiho'] as const
 
 /** カードから、次の召喚に引き継ぐ設定だけを取り出す */
 export function defOf(sp: Spirit): CardDef {
@@ -46,6 +46,28 @@ export function learnCards(saved: LearnedCard[], spirits: Spirit[], newId: () =>
     changed = true
   }
   return changed ? next.slice(0, MAX_LEARNED) : null
+}
+
+/** 覚えるマジック（名前・軽減前のコスト・軽減シンボル・タイミング） */
+export interface LearnedMagic {
+  id: string
+  name: string
+  cost: number
+  reduce?: Reduce
+  timing: 'main' | 'flash'
+  soul?: boolean
+}
+export const MAX_MAGICS = 40
+
+/** 名前を付けて使ったマジックを覚える（同じ名前は上書きして先頭へ）。変化がなければ null */
+export function learnMagic(saved: LearnedMagic[], m: Omit<LearnedMagic, 'id'>, newId: () => string): LearnedMagic[] | null {
+  const name = m.name.trim()
+  if (!name) return null
+  const i = saved.findIndex((x) => x.name === name)
+  const prev = i >= 0 ? saved[i] : undefined
+  const next: LearnedMagic = { id: prev?.id ?? newId(), name, cost: m.cost, timing: m.timing, ...(m.reduce ? { reduce: m.reduce } : {}), ...(m.soul ? { soul: true } : {}) }
+  if (prev && i === 0 && JSON.stringify(prev) === JSON.stringify(next)) return null
+  return [next, ...saved.filter((_, k) => k !== i)].slice(0, MAX_MAGICS)
 }
 
 // ---- 端末間の受け渡し（コードにして貼り付け） ----
@@ -112,6 +134,14 @@ export function importCards(code: string, newId: () => string): LearnedCard[] | 
     if (d.noDeplete === true) def.noDeplete = true
     if (typeof d.color === 'string' && COLORS.includes(d.color)) def.color = d.color as CardDef['color']
     if (isNum(d.symbols)) def.symbols = d.symbols as number
+    if (d.reduce && typeof d.reduce === 'object') {
+      const r: Record<string, number> = {}
+      for (const c of COLORS) {
+        const v = (d.reduce as Record<string, unknown>)[c]
+        if (isNum(v) && (v as number) > 0) r[c] = Math.min(9, v as number)
+      }
+      if (Object.keys(r).length) def.reduce = r
+    }
     if (d.shinkaiho === true) def.shinkaiho = true
     if (Array.isArray(d.effects)) {
       const fx = d.effects.slice(0, 20).map(cleanEffect).filter((x): x is NonNullable<typeof x> => !!x)

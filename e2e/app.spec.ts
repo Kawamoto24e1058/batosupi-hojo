@@ -87,3 +87,28 @@ test('マイカード：自動で覚えて次の対戦で効果ごと出せる',
   await swipe(page, myCards(page).first(), 0, -70)
   await expect(page.locator('.todo-tray')).toContainText('『アタック時』自分「炎の竜」')
 })
+
+test('コストの自動軽減：フィールドのシンボルで軽減し、覚えたカードは次から自動', async ({ page }) => {
+  await startMain(page)
+  // 赤のスピリットを1体（シンボル赤1）
+  await page.getByRole('button', { name: /スピリットを召喚/ }).first().click()
+  await page.locator('.sheet .color-chips:not(.reduce-chips) .c-red').click()
+  await page.getByRole('button', { name: '1000', exact: true }).click()
+  // コスト3・赤の軽減シンボル2 → 赤1つ分だけ軽減して 2
+  await page.getByRole('button', { name: /スピリットを召喚/ }).first().click()
+  await page.getByLabel('名前').fill('炎竜')
+  await page.getByRole('radiogroup', { name: 'コスト' }).getByRole('radio', { name: '3' }).click()
+  const red = page.getByRole('button', { name: /赤の軽減シンボル/ })
+  await red.click()
+  await red.click()
+  await expect(page.locator('.cost-preview .cost-pay')).toHaveText('2')
+  await expect(page.locator('.cost-preview')).toContainText('軽減1（赤1）')
+  await page.getByRole('button', { name: '5000', exact: true }).click()
+  await expect(page.locator('.zone.trash .zone-num')).toHaveText('2')
+  // 覚えたカードは、いまのフィールド（赤1）で計算したコストをボタンに出す
+  await page.getByRole('button', { name: /スピリットを召喚/ }).first().click()
+  await expect(page.locator('.my-cards')).toContainText('コスト3→2')
+  // 名前を入れるとコスト・軽減が自動で入る
+  await page.getByLabel('名前').fill('炎竜')
+  await expect(page.getByRole('button', { name: '赤の軽減シンボル 2' })).toBeVisible()
+})

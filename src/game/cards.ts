@@ -50,12 +50,22 @@ export type CardEffect =
 export type CardColor = 'red' | 'purple' | 'green' | 'white' | 'yellow' | 'blue'
 export const COLOR_LABEL: Record<CardColor, string> = { red: '赤', purple: '紫', green: '緑', white: '白', yellow: '黄', blue: '青' }
 
+/** 軽減シンボル（色→数） */
+export type Reduce = Partial<Record<CardColor, number>>
+export const COLORS = Object.keys(COLOR_LABEL) as CardColor[]
+export const reduceLabel = (r?: Reduce) =>
+  COLORS.filter((c) => (r?.[c] ?? 0) > 0)
+    .map((c) => `${COLOR_LABEL[c]}${r![c]}`)
+    .join('・')
+
 export interface CardDef {
   kind?: CardKind
   /** null＝色なしに戻した（同期で消えないよう undefined ではなく null） */
   color?: CardColor | null
-  /** 召喚・配置コスト（すぐ出すボタン用のメモ。軽減前） */
+  /** 召喚・配置コスト（カードに書かれた数字。軽減前） */
   cost?: number
+  /** 軽減シンボル（色ごとの数。例 赤2・白1）。フィールドの同じ色のシンボルの数だけ自動で軽減する */
+  reduce?: Reduce | null
   /** 各 Lv に必要なコア数（例 [1, 3, 5]） */
   lvCosts?: number[]
   /** 各 Lv の BP（例 [3000, 5000, 8000]）。指定時は基本BPのかわりに使う */
@@ -290,4 +300,72 @@ export function activatable(g: GameState, on: 'flash' | 'main', sides: Side[] = 
             used: (!!e.once && card.used?.[e.id] === g.turn) || (!!e.oncePerBattle && !!g.battle && card.usedBattle?.[e.id] === g.battleNo),
           })
   return out
+}
+
+/** 効果メモ「シンボル+1」などで増えるシンボル（条件を満たしている間だけ） */
+const extraSymbols = (g: GameState, side: Side, s: Spirit) =>
+  (s.effects ?? []).reduce((a, e) => {
+    if (e.kind !== 'note' || !isActive(g, side, s, e)) return a
+    const m = e.text.match(/シンボル\s*[+＋]\s*(\d)/)
+    return a + (m ? Number(m[1]) : 0)
+  }, 0)
+
+export interface FieldSymbols {
+  /** 色ごとのシンボル数 */
+  byColor: Partial<Record<CardColor, number>>
+  /** 色を設定していないカードのシンボル（軽減には数えない） */
+  unknown: number
+}
+
+/** 自分のフィールドのシンボルを色ごとに数える（スピリット・ネクサス。疲労していても数える） */
+export function fieldSymbols(g: GameState, side: Side): FieldSymbols {
+  const byColor: Partial<Record<CardColor, number>> = {}
+  let unknown = 0
+  for (const s of g.players[side].spirits) {
+    const n = (s.symbols ?? 1) + extraSymbols(g, side, s)
+    if (n <= 0) continue
+    if (s.color) byColor[s.color] = (byColor[s.color] ?? 0) + n
+    else unknown += n
+  }
+  return { byColor, unknown }
+}
+
+export interface CostCalc {
+  /** 実際に払うコア数 */
+  pay: number
+  /** 軽減できた数（シンボル分） */
+  cut: number
+  /** 「5 − 軽減2（赤2）＝3」のような説明 */
+  detail: string
+  /** 色未設定のシンボルがあり、軽減が足りていない可能性 */
+  unsure: boolean
+}
+
+/**
+ * 実際に払うコストを計算する（総合ルール 11-1-1-3・11-2-1-4・11-3-1-4）。
+ * 軽減シンボル1つにつき、自分のフィールドの同じ色のシンボル1つで1減らす（軽減シンボルの数まで）。
+ * 軽減できるときは必ず軽減する（公式ルールマニュアル「If cost reduction is possible, you must apply it」）。
+ * extra は《継召》など、ほかの軽減の数。
+ */
+export function costCalc(g: GameState, side: Side, cost: number, reduce?: Reduce | null, extra = 0): CostCalc {
+  const f = fieldSymbols(g, side)
+  let cut = 0
+  const parts: string[] = []
+  let short = false
+  for (const c of COLORS) {
+    const want = reduce?.[c] ?? 0
+    if (want <= 0) continue
+    const got = Math.min(want, f.byColor[c] ?? 0)
+    if (got < want) short = true
+    if (got > 0) parts.push(`${COLOR_LABEL[c]}${got}`)
+    cut += got
+  }
+  const pay = Math.max(0, cost - cut - Math.max(0, extra))
+  const minus = [cut > 0 ? `軽減${cut}（${parts.join('・')}）` : '', extra > 0 ? `その他${extra}` : ''].filter(Boolean)
+  return {
+    pay,
+    cut,
+    detail: minus.length ? `${cost} − ${minus.join(' − ')} ＝ ${pay}` : `${pay}`,
+    unsure: short && f.unknown > 0,
+  }
 }

@@ -14,6 +14,7 @@ import {
 import type { Spirit } from '../game/model'
 import { newId } from '../store'
 import { ColorChips } from './ColorChips'
+import { ReduceChips } from './ReduceInput'
 import { isDefaultName } from '../game/learn'
 import { triggerDefaultText } from '../game/cards'
 
@@ -70,7 +71,7 @@ export function CardConfig({
         </div>
         <div className="form-grid">
           <label>
-            コスト（すぐ出す用）
+            コスト（軽減前）
             <input
               className="input num"
               inputMode="numeric"
@@ -115,6 +116,13 @@ export function CardConfig({
           <span className="muted small">色</span>
           <ColorChips value={spirit.color} onPick={(color) => onChange({ color: color ?? null })} />
         </div>
+        {coreEnabled && (
+          <div className="row">
+            <span className="muted small">軽減シンボル</span>
+            <ReduceChips value={spirit.reduce ?? undefined} onChange={(reduce) => onChange({ reduce: reduce ?? null })} />
+          </div>
+        )}
+        <p className="muted small">色を設定すると、このカードのシンボルが軽減の計算に入ります。軽減シンボルを入れると、次に出すときのコストを自動で軽減します。</p>
         {!nexus && (
           <div className="row">
             <span className="muted small">シンボル</span>

@@ -15,13 +15,13 @@ import { SettingsSheet } from './components/SettingsSheet'
 import { SetupScreen } from './components/SetupScreen'
 import { SpiritSheet } from './components/SpiritSheet'
 import { Toolbar, type HistoryInfo } from './components/Toolbar'
-import { cardKey, evaluate } from './game/cards'
+import { cardKey, costCalc, evaluate } from './game/cards'
 import { quickLabel, recentSummons, type QuickSummon, type SummonSpec } from './game/summon'
 import { nameOf, other, turnPlayerOf, type Expiry, type Side } from './game/model'
 import { useMediaQuery, useWakeLock } from './hooks'
 import { normalizeCode } from './sync/client'
 import { newId, useStore } from './store'
-import { learnCards, mergeCards } from './game/learn'
+import { learnCards, learnMagic, mergeCards } from './game/learn'
 
 type Panel =
   | { kind: 'spirit'; side: Side; id: string }
@@ -156,7 +156,10 @@ export default function App() {
   const summon = (side: Side, spec: SummonSpec) => {
     const id = newId()
     const name = spec.name ?? `スピリット${game.players[side].spirits.length + 1}`
-    dispatch({ type: 'addSpirit', side, id, name, baseBP: spec.baseBP, cores: spec.cores, cost: spec.cost, card: spec.card })
+    // 軽減はいまのフィールドのシンボルから自動で計算する（11-1-1-3）
+    const pay = costCalc(game, side, spec.cost, spec.card?.reduce, spec.extra).pay
+    const card = spec.cost > 0 ? { ...spec.card, cost: spec.cost } : spec.card
+    dispatch({ type: 'addSpirit', side, id, name, baseBP: spec.baseBP, cores: spec.cores, cost: pay, card })
     // 召喚直後にそのまま修整やコア操作ができるよう選択しておく（パネル操作のとき）
     if (prefs.controls === 'dock') select(side, id)
   }
@@ -174,7 +177,11 @@ export default function App() {
     const recent = recentSummons(match.events.slice(0, match.cursor), side, 4).filter(
       (r) => !myQuick.some((m) => m.label === r.label),
     )
-    return [...recent, ...myQuick].slice(0, 6)
+    // ボタンには、いまのフィールドで払うコスト（軽減後）を出す
+    return [...recent, ...myQuick].slice(0, 6).map((q) => ({
+      ...q,
+      ...quickLabel(q.spec, coreEnabled ? costCalc(game, side, q.spec.cost, q.spec.card?.reduce).pay : undefined),
+    }))
   }
 
   const mat = (side: Side) => (
@@ -269,6 +276,8 @@ export default function App() {
       {panel?.kind === 'add' && (
         <AddSpiritSheet
           key={panel.nexus ? 'nexus' : 'spirit'}
+          game={game}
+          side={panel.side}
           nexus={panel.nexus}
           title={`${nameOf(game.setup, panel.side)}の${panel.nexus ? 'ネクサスを配置' : 'スピリットを召喚'}`}
           myCards={prefs.myCards}
@@ -323,6 +332,12 @@ export default function App() {
           events={match.events.slice(0, match.cursor)}
           side={panel.side}
           flip={flipFor(panel.side)}
+          myMagics={prefs.myMagics}
+          ownSide={ownSide}
+          onLearn={(m) => {
+            const next = learnMagic(prefs.myMagics, m, newId)
+            if (next) store.setPrefs({ myMagics: next })
+          }}
           dispatch={dispatch}
           onClose={() => setPanel(null)}
         />

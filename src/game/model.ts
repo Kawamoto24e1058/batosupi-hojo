@@ -1,4 +1,4 @@
-import { baseBPOf, effectChangeNotes, shouldDeplete, triggerNotes, type CardDef, type TriggerOn } from './cards'
+import { baseBPOf, effectChangeNotes, shouldDeplete, triggerNotes, type CardDef, type Reduce, type TriggerOn } from './cards'
 import { cardLeaves, LOC_LABEL, moveCores, soulOf, type CoreLoc, type SoulLoc, type SoulMode } from './cores'
 import { INITIAL_LIFE, INITIAL_RESERVE, STEP_LABEL, stepsForTurn, type Format, type StepId } from './rules'
 
@@ -111,17 +111,17 @@ export type GameEvent =
   | { type: 'life'; side: Side; delta: number }
   | { type: 'reserve'; side: Side; delta: number }
   | { type: 'trash'; side: Side; delta: number }
-  /** cost：召喚・配置コスト（リザーブからトラッシュへ払う）。払ってから cores 個をカードに置く */
+  /** cost：実際に払うコスト（軽減後。リザーブからトラッシュへ）。払ってから cores 個をカードに置く。card.cost は軽減前のコスト */
   | { type: 'addSpirit'; side: Side; id: string; name: string; baseBP: number; cores: number; cost?: number; card?: CardDef }
   /** reason なし＝破壊／bounce＝手札・デッキへ／deplete＝消滅（コア不足） */
   | { type: 'removeSpirit'; side: Side; id: string; reason?: 'bounce' | 'deplete'; by?: Side }
   | { type: 'configCard'; side: Side; id: string; def: CardDef }
   | { type: 'setModExpiry'; side: Side; id: string; modId: string; expiry: Expiry }
   /**
-   * マジックを使う（11-3-1）。軽減後のコストをリザーブからトラッシュへ払う。
+   * マジックを使う（11-3-1）。軽減後のコスト cost をリザーブからトラッシュへ払う。base・reduce は軽減前のコストと軽減シンボル（次回の自動計算用）。
    * soul=true は《ソウルマジック》（12-2-1-2）：ソウルコアだけで払う
    */
-  | { type: 'useMagic'; side: Side; name: string; cost: number; timing: 'main' | 'flash'; soul?: boolean }
+  | { type: 'useMagic'; side: Side; name: string; cost: number; timing: 'main' | 'flash'; soul?: boolean; base?: number; reduce?: Reduce }
   /** カードの【フラッシュ】／【メイン】効果を使った（1ターンに1回の記録） */
   | { type: 'useEffect'; side: Side; id: string; effectId: string }
   /** やることを確認済みにする（リストから消す） */
@@ -428,7 +428,7 @@ function applyOne(state: GameState, ev: GameEvent): ApplyResult {
       const want = Math.max(0, ev.cost ?? 0)
       const placed = {
         state: mapPlayer(s, ev.side, (p) => {
-          const sp: Spirit = { ...ev.card, ...(ev.cost !== undefined ? { cost: ev.cost } : {}), id: ev.id, name: ev.name, baseBP: ev.baseBP, cores: 0, exhausted: false, heavy: false, memo: '', mods: [], soul: false }
+          const sp: Spirit = { ...ev.card, ...(ev.card?.cost === undefined && ev.cost !== undefined ? { cost: ev.cost } : {}), id: ev.id, name: ev.name, baseBP: ev.baseBP, cores: 0, exhausted: false, heavy: false, memo: '', mods: [], soul: false }
           return { ...p, spirits: [...p.spirits, sp] }
         }),
         notes,
@@ -437,7 +437,7 @@ function applyOne(state: GameState, ev: GameEvent): ApplyResult {
       const core = s.setup.coreEnabled
       const paid = mv(next, ev.side, 'reserve', 'trash', want)
       next = paid.state
-      if (core && paid.moved < want) notes.push(`リザーブが足りず、コストは ${paid.moved} だけ払いました（軽減分はコストを減らして入力）`)
+      if (core && paid.moved < want) notes.push(`リザーブが足りず、コストは ${paid.moved} だけ払いました。不足分はフィールドのコアをトラッシュへドラッグしてください`)
       const put = mv(next, ev.side, 'reserve', `card:${ev.id}`, ev.cores)
       next = put.state
       if (core && put.moved < ev.cores) notes.push(`リザーブが足りず、置いたコアは ${put.moved} 個です`)

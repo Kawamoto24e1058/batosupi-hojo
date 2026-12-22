@@ -2912,3 +2912,28 @@ body.drag-opp .mat.opp [data-drop] {
   align-items: center;
   color: var(--muted);
 }
+
+/* ---- コストの自動軽減 ---- */
+.sub-h {
+  margin-top: 8px;
+}
+.reduce-chips .color-chip {
+  min-width: 46px;
+}
+.reduce-n {
+  margin-left: 2px;
+  font-size: 0.85em;
+}
+.cost-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.cost-pay {
+  font-size: 1.35em;
+  color: var(--accent, #ffd34d);
+}
