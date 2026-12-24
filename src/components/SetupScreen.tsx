@@ -4,6 +4,13 @@ import type { CardColor } from '../game/cards'
 import { ColorChips } from './ColorChips'
 import { Disclaimer } from './Disclaimer'
 
+/** スタート画面の飾り：BP が主役のカード（緑＝上がっている、赤＝下がっている） */
+const HERO = [
+  { name: '氷の騎士', c: 'blue', bp: 2000, d: '▼2000', tone: 'down', t: 'translate(-58%, 10px) rotate(-9deg)' },
+  { name: '光の天使', c: 'yellow', bp: 5000, d: '', tone: '', t: 'translate(58%, 10px) rotate(9deg)' },
+  { name: '炎竜', c: 'red', bp: 10000, d: '▲3000', tone: 'up', t: 'translate(0, 0)' },
+]
+
 /** 使い方：solo＝自分の場だけ（1台・オフライン可）／shared＝1台を2人で／room＝ルームでつないでリアルタイム反映 */
 export type Usage = 'solo' | 'shared' | 'room'
 
@@ -47,8 +54,24 @@ export function SetupScreen({
     <main className="setup">
       <header className="setup-head">
         <h1>BPトラッカー</h1>
-        <p className="muted">対面対戦で見えにくい BP の増減・期限・効果を表示する補助ツール（非公式）</p>
+        <p className="muted">対面対戦の BP と効果の期限を見える化（非公式）</p>
       </header>
+      {/* 何をするアプリかを一目で：BP が主役のカード（飾り） */}
+      <div className="setup-hero" aria-hidden>
+        {HERO.map((h) => (
+          <div key={h.name} className={`hero-card c-${h.c} ${h.tone}`} style={{ transform: h.t }}>
+            <span className="hc-name">{h.name}</span>
+            <b className="hc-bp num">{h.bp}</b>
+            {h.d && <span className={`hc-d ${h.tone}`}>{h.d}</span>}
+          </div>
+        ))}
+      </div>
+
+      <section className="setup-deck">
+        <h2>自分のデッキの色</h2>
+        <ColorChips value={deck} onPick={setDeck} />
+        <p className="muted small">場のカードを「この色・シンボル1」で数え、軽減の目安にします。違うカードだけあとで直せます。</p>
+      </section>
 
       <section className="setup-mode">
         <h2>どこまで入れる？</h2>
@@ -69,13 +92,6 @@ export function SetupScreen({
         </p>
       </section>
 
-      <section className="setup-deck">
-        <h2>
-          自分のデッキの色 <span className="muted small">（軽減の目安に使います）</span>
-        </h2>
-        <ColorChips value={deck} onPick={setDeck} />
-        <p className="muted small">場のカードは「この色・シンボル1」として数えます。違う色やダブルシンボルのカードだけ、あとでフィールドの「シンボル」から直せます。</p>
-      </section>
 
       {roomCode ? (
         <section className="setup-start usage room">

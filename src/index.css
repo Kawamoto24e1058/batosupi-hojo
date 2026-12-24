@@ -3576,3 +3576,323 @@ body.drag-opp .mat.opp [data-drop] {
   background: color-mix(in srgb, var(--frame) 14%, var(--panel));
 }
 .fs-chip.c-white { --frame: #9aa1ad; }
+
+/* =====================================================================
+   PC表示（観戦用）：左右に両者の場。上に操作バー、その下にバトル
+   ===================================================================== */
+@media (min-width: 900px) {
+  .board.display {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-rows: auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    column-gap: 0;
+  }
+  .board.display > * {
+    grid-column: 1 / -1;
+  }
+  .board.display > .toolbar { grid-row: 1; }
+  .board.display > .battle-bar { grid-row: 2; margin: 6px 12px 0; }
+  .board.display > .todo-tray { grid-row: 3; margin: 6px 12px 0; }
+  .board.display > .mat.opp,
+  .board.display > .mat.me {
+    grid-row: 4;
+    min-height: 0;
+    margin: 8px 6px;
+    padding: 14px 16px;
+    border-radius: 24px;
+    background: var(--panel);
+    --cw: 132px;
+    --ch: 184px;
+  }
+  .board.display > .mat.opp { grid-column: 1; }
+  .board.display > .mat.me { grid-column: 2; }
+  .board.display > .mat.active {
+    box-shadow: inset 0 0 0 3px var(--text);
+  }
+  /* 中：上にターン（名前）とライフ、その下に場 */
+  .board.display .mat,
+  .board.display .mat.nocore {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'seq life'
+      'field field'
+      'reserve trash';
+  }
+  .board.display .mat.nocore {
+    grid-template-areas:
+      'seq life'
+      'field field';
+  }
+  .board.display .zone.seq,
+  .board.display .zone.life,
+  .board.display .zone.reserve,
+  .board.display .zone.trash {
+    background: transparent;
+    padding: 4px 0;
+  }
+  .board.display .zone.life .zone-label,
+  .board.display .zone.reserve .zone-label,
+  .board.display .zone.trash .zone-label {
+    display: none;
+  }
+  .board.display .zone.life .zone-row .btn {
+    display: none;
+  }
+  .board.display .zone.life .life-num {
+    font-family: var(--num);
+    font-size: 2.6rem;
+    font-weight: 600;
+  }
+  .board.display .zone.field {
+    padding-top: 8px;
+  }
+  .board.display .zone.field > .zone-label,
+  .board.display .field-hint {
+    display: none;
+  }
+  .board.display .turnbar .turn-info {
+    font-size: 1.25rem;
+  }
+  .board.display .turnbar .turn-info span {
+    font-weight: 900;
+  }
+  .board.display .card .card-head .card-name {
+    font-size: 0.85rem;
+  }
+}
+@media (min-width: 900px) {
+  .board.display .card .card-bpbar .card-bp {
+    font-size: 2.5rem;
+  }
+}
+
+/* ---- 色の選択：塗りつぶしの丸。選んだ色は外側に輪 ---- */
+.color-chip { --frame: #8a8780; }
+.color-chip.c-red { --frame: #d9443b; }
+.color-chip.c-purple { --frame: #7457c2; }
+.color-chip.c-green { --frame: #2c9466; }
+.color-chip.c-white { --frame: #b5bac3; }
+.color-chip.c-yellow { --frame: #c9960f; }
+.color-chip.c-blue { --frame: #2e68d1; }
+.btn.chip.color-chip,
+.btn.chip.color-chip.on {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: var(--frame);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.btn.chip.color-chip.on {
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text);
+}
+.color-chips {
+  gap: 10px;
+}
+
+/* =====================================================================
+   スタート画面 v2
+   ===================================================================== */
+.setup {
+  max-width: 520px;
+  padding: 28px 20px 48px;
+}
+.setup-head {
+  text-align: left;
+  margin-bottom: 4px;
+}
+.setup-head h1 {
+  font-size: 2.1rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.setup-head p {
+  margin-top: 6px;
+  font-size: 0.9rem;
+}
+.setup h2 {
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 700;
+  margin: 0 0 10px;
+}
+.setup section {
+  margin-bottom: 22px;
+}
+.setup-hero {
+  position: relative;
+  height: 168px;
+  margin: 18px 0 26px;
+}
+.hero-card {
+  --c: #8a8780;
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  margin-left: -50px;
+  width: 100px;
+  height: 140px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow), 0 14px 28px -16px rgb(0 0 0 / 0.35);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.hero-card.c-red { --c: #d9443b; }
+.hero-card.c-blue { --c: #2e68d1; }
+.hero-card.c-yellow { --c: #c9960f; }
+.hc-name {
+  align-self: stretch;
+  background: var(--c);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 6px 8px;
+}
+.hc-bp {
+  margin-top: 30px;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.hero-card.up .hc-bp,
+.hc-d.up { color: var(--up); }
+.hero-card.down .hc-bp,
+.hc-d.down { color: var(--down); }
+.hc-d {
+  font-family: var(--num);
+  font-size: 0.7rem;
+  font-weight: 600;
+  margin-top: 4px;
+}
+.setup-deck .muted.small,
+.setup-mode .muted.small {
+  margin: 10px 0 0;
+}
+.setup-mode .seg {
+  background: var(--panel-2);
+  border-radius: 16px;
+  padding: 4px;
+  gap: 4px;
+}
+.setup-mode .seg-item,
+.setup-mode .seg-item.on {
+  border-radius: 12px;
+  border: 0;
+}
+.setup-mode .seg-item:not(.on) {
+  background: transparent;
+}
+.setup-mode .seg-item.on {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+/* 使い方：自分だけ＝黒いカード、2人で＝白いカード */
+.setup-start,
+.setup-start.usage {
+  text-align: left;
+  border: 0;
+  border-radius: 24px;
+  padding: 18px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  margin-bottom: 12px;
+}
+.setup-start.usage h2 {
+  font-size: 1.1rem;
+  color: inherit;
+  font-weight: 900;
+  margin: 0;
+}
+.setup-start.usage .muted.small {
+  margin: 4px 0 0;
+}
+.setup-start.usage.solo {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.setup-start.usage.solo .muted {
+  color: color-mix(in srgb, var(--on-accent) 65%, transparent);
+}
+.setup-start .start-buttons {
+  margin: 14px 0 0;
+  gap: 8px;
+}
+.setup-start .start-btn.btn {
+  min-height: 64px;
+  border-radius: 16px;
+  border: 0;
+  font-size: 0.95rem;
+}
+.setup-start .start-btn b {
+  font-size: 1.15rem;
+}
+.setup-start.usage.solo .start-btn.btn {
+  background: color-mix(in srgb, var(--on-accent) 12%, transparent);
+  color: var(--on-accent);
+}
+.setup-start.usage.solo .start-btn.btn.primary {
+  background: var(--on-accent);
+  color: var(--accent);
+}
+.setup-start.usage.room .btn.wide {
+  margin-top: 14px;
+  border-radius: 16px;
+  min-height: 56px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 0;
+}
+.setup-shared > summary {
+  margin-top: 10px;
+}
+.setup-more,
+.setup-cards {
+  border: 0;
+  border-radius: 18px;
+  background: var(--panel);
+}
+@media (min-width: 960px) {
+  .setup {
+    max-width: 1060px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+    column-gap: 64px;
+    align-content: start;
+    padding-top: 56px;
+  }
+  .setup > * {
+    grid-column: 2;
+  }
+  .setup > .setup-head {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .setup > .setup-hero {
+    grid-column: 1;
+    grid-row: 2 / span 8;
+    align-self: start;
+    height: 300px;
+    margin-top: 40px;
+    transform: scale(1.6);
+    transform-origin: 50% 0;
+  }
+  .setup-head h1 {
+    font-size: 3.2rem;
+  }
+  .setup-head p {
+    font-size: 1.05rem;
+  }
+}
