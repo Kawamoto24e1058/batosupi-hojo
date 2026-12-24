@@ -1,42 +1,47 @@
-import { maxLvOf, type CardColor, type CardEval } from '../game/cards'
+import { type CardColor, type CardEval } from '../game/cards'
 import { useRef } from 'react'
-import { fmtSigned, type Side, type Spirit } from '../game/model'
+import { EXPIRY_LABEL, fmtSigned, type Side, type Spirit } from '../game/model'
 import { dropAttr } from './coreDragContext'
-import { EXPIRY_ICON } from './expiry'
 import { useCardGesture, useLongPress } from '../hooks'
 import { CoreDots } from './CoreDots'
 
 
 /** 「基本 5000 ＋3000 −2000 ＝ 6000」形式の内訳 */
 export function BPBreakdown({ spirit, ev }: { spirit: Spirit; ev: CardEval }) {
+  const tone = ev.total > ev.base ? 'up' : ev.total < ev.base ? 'down' : ''
   return (
     <div className="breakdown">
-      <span className="bd-base">
-        {ev.lv > 0 && (spirit.lvBPs?.length ?? 0) > 0 ? `Lv${ev.lv} ` : '基本 '}
-        {ev.base}
-      </span>
-      {spirit.mods.map((m) => (
-        <span key={m.id} className={`bd-mod ${m.value >= 0 ? 'up' : 'down'}`}>
-          {fmtSigned(m.value)}
-          <small>{EXPIRY_ICON[m.expiry]}</small>
-        </span>
-      ))}
-      {ev.aura.map((a, i) => (
-        <span key={i} className={`bd-mod ${a.value >= 0 ? 'up' : 'down'}`} title={`「${a.from}」の効果`}>
-          {fmtSigned(a.value)}
-          <small>◆{a.from}</small>
-        </span>
-      ))}
-      <span className="bd-total">＝ {ev.total}</span>
+      <b className={`bd-total ${tone}`}>{ev.total}</b>
+      <ul className="bd-rows">
+        <li>
+          <span>{ev.lv > 0 && (spirit.lvBPs?.length ?? 0) > 0 ? `Lv${ev.lv} の BP` : '基本の BP'}</span>
+          <b>{ev.base}</b>
+        </li>
+        {spirit.mods.map((m) => (
+          <li key={m.id}>
+            <span>
+              修整<small>{EXPIRY_LABEL[m.expiry]}</small>
+            </span>
+            <b className={m.value >= 0 ? 'up' : 'down'}>{fmtSigned(m.value)}</b>
+          </li>
+        ))}
+        {ev.aura.map((a, i) => (
+          <li key={i}>
+            <span>
+              効果<small>「{a.from}」から</small>
+            </span>
+            <b className={a.value >= 0 ? 'up' : 'down'}>{fmtSigned(a.value)}</b>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
 
 export type CardMode = 'gesture' | 'dock'
 
-/** フィールドに置かれたカード。疲労すると実物と同じく横向きになる */
+/** フィールドに置かれたカード。名前と今の BP だけを大きく出す（疲労は BP を灰色に。数字はいつでも読める向き） */
 export function SpiritCard({
-  turn,
   side,
   spirit,
   ev,
@@ -124,13 +129,6 @@ export function SpiritCard({
   const bp = ev.total
   const diff = bp - ev.base
   const tone = diff > 0 ? 'up' : diff < 0 ? 'down' : ''
-  // コア管理オフでは各LvのBPだけで表を作る（Lv はカードを押して選ぶ）
-  const maxLv = maxLvOf(spirit)
-  const lvRows = showCores
-    ? (spirit.lvCosts ?? []).map((cost, i) => ({ lv: i + 1, cost, bp: spirit.lvBPs?.[i] }))
-    : maxLv > 1
-      ? Array.from({ length: maxLv }, (_, i) => ({ lv: i + 1, cost: spirit.lvCosts?.[i], bp: spirit.lvBPs?.[i] }))
-      : []
   // かんたん：スピリットには Lv ボタンを常に出す（未登録の Lv はそのとき BP を聞く）
   const lvPick = !showCores && !!onLv && !nexus
   // Lv1 コストを満たさず、ほかの操作をすると消滅する
@@ -166,27 +164,39 @@ export function SpiritCard({
         }}
       >
         <div className="card-head">
-          {!!spirit.cost && <span className="card-cost">{spirit.cost}</span>}
           <span className="card-name">{spirit.name}</span>
-          {spirit.memo && <span className="memo-badge">📝</span>}
+          {spirit.memo && <span className="memo-badge" aria-label="メモあり" />}
         </div>
-        <div className="card-art">
-          <span className="card-watermark" aria-hidden>
-            {nexus ? '◇' : '⚔'}
-          </span>
+        {nexus ? (
+          <div className="card-kind">ネクサス</div>
+        ) : (
+          <div className="card-bpbar">
+            <b key={bp} className="card-bp pop">
+              {bp}
+            </b>
+            {diff !== 0 && (
+              <span className={`card-diff ${tone}`} aria-label={`修整 ${fmtSigned(diff)}`}>
+                {diff > 0 ? '▲' : '▼'}
+                {Math.abs(diff)}
+              </span>
+            )}
+          </div>
+        )}
+        {(notes.length > 0 || triggers > 0) && (
+          <div className="card-effects">
+            {notes.map(({ effect, active }) => (
+              <span key={effect.id} className={`eff-chip ${active ? 'on' : ''}`}>
+                {effect.kind === 'note' ? effect.text : ''}
+              </span>
+            ))}
+            {triggers > 0 && <span className="eff-chip trig">🔔{triggers > 1 ? triggers : ''}</span>}
+          </div>
+        )}
+        <div className="card-foot">
           {showCores && (
-            <div className="card-cores">
-              <CoreDots
-                count={spirit.cores}
-                soul={!!spirit.soul}
-                size="sm"
-                max={6}
-                drag={{ side, loc: `card:${spirit.id}` }}
-                onTap={footTap}
-              />
-            </div>
+            <CoreDots count={spirit.cores} soul={!!spirit.soul} size="sm" max={6} drag={{ side, loc: `card:${spirit.id}` }} onTap={footTap} />
           )}
-          {lvPick && (
+          {lvPick ? (
             <button
               className="card-lvpick"
               data-tap
@@ -200,62 +210,12 @@ export function SpiritCard({
               }}
             >
               Lv{ev.lv}
-              <small>押してLv↑</small>
+              <small>↑</small>
             </button>
-          )}
-          {(notes.length > 0 || triggers > 0) && (
-            <div className="card-effects">
-              {notes.map(({ effect, active }) => (
-                <span key={effect.id} className={`eff-chip ${active ? 'on' : ''}`}>
-                  {effect.kind === 'note' ? effect.text : ''}
-                </span>
-              ))}
-              {triggers > 0 && <span className="eff-chip trig">🔔{triggers > 1 ? triggers : ''}</span>}
-            </div>
+          ) : (
+            !nexus && ev.lv > 0 && <span className="card-lv">Lv{ev.lv}</span>
           )}
         </div>
-        {lvRows.length > 0 && (
-          <ol className="card-lvs" aria-label="Lv">
-            {lvRows.map((r) => (
-              <li key={r.lv} className={r.lv === ev.lv ? 'on' : ''}>
-                <span className="lv-n">Lv{r.lv}</span>
-                <span className="lv-c">{showCores ? `●${r.cost}` : ''}</span>
-                {!nexus && <span className="lv-bp">{r.bp ?? ''}</span>}
-              </li>
-            ))}
-          </ol>
-        )}
-        {nexus ? (
-          <div className="card-kind">ネクサス</div>
-        ) : (
-          <div className="card-bpbar">
-            <span className="card-bp-label">BP</span>
-            <b key={bp} className="card-bp pop">
-              {bp}
-            </b>
-            {diff !== 0 && <span className={`card-diff ${tone}`}>{fmtSigned(diff)}</span>}
-          </div>
-        )}
-        {(spirit.mods.length > 0 || ev.aura.length > 0) && (
-          <ul className="card-mods">
-            {spirit.mods.map((m) => (
-              <li key={m.id} className={m.value >= 0 ? 'up' : 'down'}>
-                <b>{fmtSigned(m.value)}</b>
-                <small>{m.expiry === 'battle' ? 'バトル' : m.expiry === 'permanent' ? 'ずっと' : m.expiresAtTurn === turn ? '今ターン' : `T${m.expiresAtTurn}まで`}</small>
-              </li>
-            ))}
-            {ev.aura.map((a, i) => (
-              <li key={`a${i}`} className={a.value >= 0 ? 'up' : 'down'}>
-                <b>{fmtSigned(a.value)}</b>◆
-              </li>
-            ))}
-          </ul>
-        )}
-        {!nexus && (spirit.symbols ?? 1) > 0 && (
-          <span className="card-symbol" title={`シンボル${spirit.symbols ?? 1}`}>
-            {'◆'.repeat(spirit.symbols ?? 1)}
-          </span>
-        )}
         {depleting && (
           <div className="card-deplete">
             消滅待ち

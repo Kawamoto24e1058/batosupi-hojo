@@ -60,6 +60,13 @@ export default function App() {
   // 指で操作する画面（タブレット）だけ向かい合わせ表示にする。PC は両方を同じ向きで表示
   const touch = useMediaQuery('(pointer: coarse)')
   useWakeLock(!!game)
+  // 画面の明るさ：auto は端末の設定（prefers-color-scheme）に任せる
+  const theme = prefs.theme ?? 'auto'
+  useEffect(() => {
+    const root = document.documentElement
+    if (theme === 'auto') delete root.dataset.theme
+    else root.dataset.theme = theme
+  }, [theme])
   const evals = useMemo(() => (game ? evaluate(game) : new Map()), [game])
   // 初めて対戦画面を開いたら操作ガイドを出す
   const showGuide = !!game && !prefs.guideSeen && prefs.controls === 'gesture' && !panel
@@ -327,6 +334,8 @@ export default function App() {
       {panel?.kind === 'settings' && (
         <SettingsSheet
           setup={game.setup}
+          theme={prefs.theme ?? 'auto'}
+          onTheme={(theme) => store.setPrefs({ theme })}
           layout={prefs.layout}
           onLayout={(layout) => store.setPrefs({ layout })}
           controls={prefs.controls}

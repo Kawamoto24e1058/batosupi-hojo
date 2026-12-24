@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { nameOf, type Setup } from '../game/model'
-import type { BPInput, ControlMode, LayoutMode } from '../store'
+import type { BPInput, ControlMode, LayoutMode, Theme } from '../store'
 import { Disclaimer } from './Disclaimer'
 import { ColorChips } from './ColorChips'
 import { Sheet } from './Sheet'
@@ -27,7 +27,11 @@ export function SettingsSheet({
   myCards,
   onImportCards,
   onClose,
+  theme,
+  onTheme,
 }: {
+  theme: Theme
+  onTheme: (t: Theme) => void
   setup: Setup
   layout: LayoutMode
   onLayout: (l: LayoutMode) => void
@@ -44,6 +48,22 @@ export function SettingsSheet({
   const [confirm, setConfirm] = useState(false)
   return (
     <Sheet title="設定" onClose={onClose}>
+      <section>
+        <h3>画面の明るさ</h3>
+        <div className="seg">
+          {(
+            [
+              ['auto', '端末に合わせる'],
+              ['light', 'ライト'],
+              ['dark', 'ダーク'],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} className={`btn seg-item ${theme === id ? 'on' : ''}`} onClick={() => onTheme(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
       <section>
         <h3>表示</h3>
         <div className="seg">

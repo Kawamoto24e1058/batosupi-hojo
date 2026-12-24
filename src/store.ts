@@ -24,7 +24,12 @@ export type BPInput = 'pick' | 'length'
 /** gesture: スワイプ・左右タップで直接操作 / dock: タップで選んで下のパネルで操作 */
 export type ControlMode = 'gesture' | 'dock'
 
+/** 画面の明るさ。auto：端末の設定に合わせる */
+export type Theme = 'auto' | 'light' | 'dark'
+
 export interface Prefs {
+  /** 画面の明るさ（未設定は auto） */
+  theme?: Theme
   lastExpiry: Expiry
   layout: LayoutMode
   controls: ControlMode

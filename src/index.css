@@ -1,23 +1,69 @@
 :root {
-  --bg: #12141a;
-  --panel: #1c1f28;
-  --panel-2: #262a36;
-  --line: #363b4a;
-  --text: #eef0f5;
-  --muted: #9aa1b2;
-  --up: #3ddc84;
-  --down: #ff5c6c;
-  --accent: #5aa9ff;
-  --warn: #ffb547;
-  --life: #ff7a8a;
-  --core: #ffd25a;
+  /* ライト（既定）。ダークは下の上書き。色はカードの色と BP の増減にだけ使う */
+  --bg: #f2f1ee;
+  --panel: #ffffff;
+  --panel-2: #ebe9e4;
+  --line: #dedbd5;
+  --text: #141414;
+  --muted: #76736d;
+  --up: #0c8f49;
+  --down: #d93a34;
+  --accent: #141414;
+  --on-accent: #ffffff;
+  --warn: #b86e00;
+  --life: #d93a4a;
+  --core: #d9a300;
+  --card: #ffffff;
+  --card-ex: #b3b0aa;
+  --shadow: 0 1px 0 rgb(0 0 0 / 0.05), 0 6px 14px -8px rgb(0 0 0 / 0.25);
   --radius: 14px;
   --tap: 48px;
-  color-scheme: dark;
+  --num: Outfit, system-ui, sans-serif;
+  color-scheme: light;
   font-family: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
   color: var(--text);
   background: var(--bg);
   -webkit-tap-highlight-color: transparent;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #121212;
+    --panel: #1d1d1d;
+    --panel-2: #282828;
+    --line: #333333;
+    --text: #f2f2f0;
+    --muted: #9c9a95;
+    --up: #3fd17f;
+    --down: #ff6b63;
+    --accent: #f2f2f0;
+    --on-accent: #121212;
+    --warn: #ffb547;
+    --life: #ff7a8a;
+    --core: #ffd25a;
+    --card: #1f1f1f;
+    --card-ex: #5c5b58;
+    --shadow: 0 1px 0 rgb(255 255 255 / 0.04), 0 8px 18px -10px rgb(0 0 0 / 0.8);
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] {
+  --bg: #121212;
+  --panel: #1d1d1d;
+  --panel-2: #282828;
+  --line: #333333;
+  --text: #f2f2f0;
+  --muted: #9c9a95;
+  --up: #3fd17f;
+  --down: #ff6b63;
+  --accent: #f2f2f0;
+  --on-accent: #121212;
+  --warn: #ffb547;
+  --life: #ff7a8a;
+  --core: #ffd25a;
+  --card: #1f1f1f;
+  --card-ex: #5c5b58;
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.04), 0 8px 18px -10px rgb(0 0 0 / 0.8);
+  color-scheme: dark;
 }
 
 * {
@@ -84,7 +130,7 @@ section + section {
 .btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #08121f;
+  color: var(--on-accent);
 }
 .btn.danger {
   background: #4a1e25;
@@ -101,7 +147,7 @@ section + section {
 .btn.on {
   background: var(--accent);
   border-color: var(--accent);
-  color: #08121f;
+  color: var(--on-accent);
 }
 .btn.up {
   color: var(--up);
@@ -329,7 +375,7 @@ textarea.input {
 }
 .zone.seq.mine > .zone-label {
   background: var(--accent);
-  color: #08121f;
+  color: var(--on-accent);
 }
 .seq-list {
   list-style: none;
@@ -354,7 +400,7 @@ textarea.input {
 }
 .seq-list li.now {
   background: var(--accent);
-  color: #08121f;
+  color: var(--on-accent);
   font-weight: 800;
 }
 .seq-num {
@@ -1216,7 +1262,7 @@ textarea.input {
   margin: 0;
   padding: 10px 16px;
   background: var(--accent);
-  color: #08121f;
+  color: var(--on-accent);
   font-size: 0.85rem;
   font-weight: 700;
   text-align: center;
@@ -1334,7 +1380,7 @@ body {
   font-size: 0.58rem;
   font-weight: 800;
   background: var(--accent);
-  color: #06121f;
+  color: var(--on-accent);
   border-radius: 4px;
   padding: 0 3px;
 }
@@ -1683,7 +1729,7 @@ body {
 .btn.chip.on {
   background: var(--accent);
   border-color: var(--accent);
-  color: #06121f;
+  color: var(--on-accent);
 }
 section.compact h3 {
   margin-bottom: 6px;
@@ -1839,7 +1885,7 @@ section.compact h3 {
 }
 .nexus-label {
   font-size: 0.7rem;
-  color: #c9b8ff;
+  color: #7a5fd0;
   writing-mode: vertical-rl;
   letter-spacing: 2px;
 }
@@ -1857,7 +1903,7 @@ section.compact h3 {
   display: none;
 }
 .nexus-add.btn {
-  color: #c9b8ff;
+  color: #7a5fd0;
   border: 1px dashed #8b72c9;
   min-height: 36px;
 }
@@ -2479,7 +2525,7 @@ body.drag-opp .mat.opp [data-drop] {
   color: var(--muted);
 }
 .todo-exp.hot {
-  color: #ffb4a8;
+  color: var(--down);
   font-weight: 800;
 }
 .todo-caret {
@@ -2503,7 +2549,7 @@ body.drag-opp .mat.opp [data-drop] {
   gap: 6px;
   padding: 4px 4px 4px 8px;
   border-radius: 8px;
-  background: rgb(0 0 0 / 0.3);
+  background: var(--panel-2);
   font-size: 0.85rem;
   line-height: 1.3;
 }
@@ -2636,7 +2682,7 @@ body.drag-opp .mat.opp [data-drop] {
 }
 /* BP の差分はチップ（card-mods）に出ているので、BPバーでは色だけで示す */
 .card-bpbar .card-diff {
-  display: none;
+  display: block;
 }
 .card-symbol {
   top: 26px;
@@ -2762,7 +2808,7 @@ body.drag-opp .mat.opp [data-drop] {
 .expiry-opt.btn.on {
   background: var(--accent);
   border-color: var(--accent);
-  color: #06121f;
+  color: var(--on-accent);
 }
 .expiry-opt small {
   font-size: 0.68rem;
@@ -2793,7 +2839,7 @@ body.drag-opp .mat.opp [data-drop] {
   gap: 4px;
   padding: 0 0 0 8px;
   border-radius: 8px;
-  background: rgb(0 0 0 / 0.3);
+  background: var(--panel-2);
   font-size: 0.8rem;
 }
 .bp-current li.up b {
@@ -2872,7 +2918,7 @@ body.drag-opp .mat.opp [data-drop] {
 }
 .eff-tune .btn.on {
   background: var(--accent);
-  color: #06121f;
+  color: var(--on-accent);
 }
 .tune {
   display: inline-flex;
@@ -3048,7 +3094,7 @@ body.drag-opp .mat.opp [data-drop] {
   gap: 4px;
   padding: 6px;
   border-radius: 8px;
-  background: rgb(0 0 0 / 0.35);
+  background: var(--panel-2);
 }
 .fs-name {
   min-width: 5em;
@@ -3133,3 +3179,400 @@ body.drag-opp .mat.opp [data-drop] {
 .fs-count .chip {
   min-width: 40px;
 }
+
+/* =====================================================================
+   デザイン v2：カードは「名前と今の BP」だけ。BP の色で修整中かがわかる
+   （緑＝上がっている／赤＝下がっている／灰色＝疲労）。内訳・期限は詳細で。
+   ===================================================================== */
+.num,
+.card-bp,
+.bd-total,
+.bd-rows b {
+  font-family: var(--num);
+  font-variant-numeric: tabular-nums;
+}
+.card {
+  --c: #8a8780;
+  padding: 0;
+  gap: 0;
+  align-items: stretch;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  color: var(--text);
+}
+.card.c-red { --c: #d9443b; }
+.card.c-purple { --c: #7457c2; }
+.card.c-green { --c: #2c9466; }
+.card.c-white { --c: #9aa1ad; }
+.card.c-yellow { --c: #c9960f; }
+.card.c-blue { --c: #2e68d1; }
+.card.up,
+.card.down {
+  border: 0;
+  box-shadow: var(--shadow);
+}
+.card .card-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 8px;
+  min-height: 0;
+  border-radius: 0;
+  background: var(--c);
+  color: #fff;
+}
+.card .card-head .card-name {
+  flex: 1;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card .memo-badge {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+  flex: none;
+}
+.card .card-bpbar {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 4px;
+  margin: 0;
+  background: none;
+  border: 0;
+}
+.card .card-bpbar .card-bp {
+  font-size: calc(var(--cw) * 0.27);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--text);
+  text-shadow: none;
+}
+.card.up .card-bp { color: var(--up); }
+.card.down .card-bp { color: var(--down); }
+.card .card-bpbar .card-diff {
+  font-family: var(--num);
+  font-size: 0.66rem;
+  font-weight: 600;
+  margin: 0;
+}
+.card-diff.up { color: var(--up); }
+.card-diff.down { color: var(--down); }
+.card.nexus .card-kind {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: none;
+}
+.card .card-effects {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 4px 2px;
+}
+.card .eff-chip {
+  font-size: 0.56rem;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: var(--panel-2);
+  color: var(--muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card .eff-chip.on {
+  background: color-mix(in srgb, var(--up) 15%, transparent);
+  color: var(--up);
+}
+.card .card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 24px;
+  padding: 3px 6px 5px;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+.card .card-foot:empty {
+  display: none;
+}
+.card .card-lv {
+  font-family: var(--num);
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: auto;
+  position: static;
+  background: none;
+  padding: 0;
+}
+.card .card-lvpick {
+  position: static;
+  transform: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 99px;
+  border: 0;
+  background: var(--panel-2);
+  color: var(--text);
+  font-family: var(--num);
+  font-size: 0.7rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+.card .card-lvpick small {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+/* 疲労：縦のまま、BP を灰色に（数字はいつでも読める向き） */
+.slot.exhausted,
+.slot.heavy {
+  width: var(--cw);
+  height: var(--ch);
+}
+.slot.exhausted .card,
+.slot.heavy .card {
+  transform: translate(-50%, -50%);
+  filter: none;
+}
+.slot.exhausted .card-head,
+.slot.heavy .card-head {
+  background: var(--card-ex);
+}
+.slot.exhausted .card .card-bp,
+.slot.heavy .card .card-bp {
+  color: var(--card-ex);
+}
+.card .card-ex {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: auto;
+  bottom: 30px;
+  transform: none;
+  text-align: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: none;
+  padding: 0;
+  letter-spacing: 0;
+}
+.slot.heavy .card .card-ex {
+  color: var(--down);
+}
+.card.selected {
+  box-shadow: 0 0 0 3px var(--text), var(--shadow);
+}
+.card.depleting {
+  box-shadow: 0 0 0 2px var(--down), var(--shadow);
+}
+/* 詳細の内訳：今の BP＝Lv の BP＋修整 */
+.breakdown {
+  display: block;
+  padding: 0 0 6px;
+  background: none;
+  border: 0;
+}
+.breakdown .bd-total {
+  display: block;
+  font-size: 3.4rem;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  color: var(--text);
+}
+.breakdown .bd-total.up { color: var(--up); }
+.breakdown .bd-total.down { color: var(--down); }
+.bd-rows {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.bd-rows li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.bd-rows li small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.bd-rows b {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.bd-rows b.up { color: var(--up); }
+.bd-rows b.down { color: var(--down); }
+
+/* ---- 盤面：重い枠をやめ、場のカードが主役になるように ---- */
+.board {
+  background: var(--bg);
+}
+.mat,
+.mat.active {
+  background: var(--bg);
+  border: 0;
+  box-shadow: none;
+  padding: 6px 4px;
+}
+.board.shared .mat.active,
+.board.display .mat.active {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.zone {
+  background: var(--panel);
+  border: 0;
+  box-shadow: none;
+  border-radius: 16px;
+}
+.zone.field {
+  background: transparent;
+  padding-top: 24px;
+}
+.zone.life {
+  border: 0;
+}
+.zone-label,
+.zone.seq.mine > .zone-label {
+  top: 4px;
+  background: none;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0;
+}
+.dock {
+  background: var(--panel);
+  border: 0;
+  box-shadow: var(--shadow);
+  border-radius: 20px;
+}
+.dock-ex {
+  background: color-mix(in srgb, var(--warn) 14%, var(--panel));
+  color: var(--text);
+}
+.btn.danger {
+  background: color-mix(in srgb, var(--down) 14%, var(--panel));
+  color: var(--down);
+  border-color: transparent;
+}
+.battle-bar {
+  background: var(--panel);
+  border: 0;
+  box-shadow: var(--shadow);
+  border-radius: 18px;
+}
+.battle-bar.over {
+  background: color-mix(in srgb, var(--warn) 12%, var(--panel));
+}
+.todo-tray {
+  background: color-mix(in srgb, var(--warn) 10%, var(--panel));
+  border: 0;
+}
+.card.nexus {
+  background: var(--card);
+}
+.guide-card {
+  background: var(--panel);
+}
+.core-toast {
+  background: var(--text);
+  color: var(--bg);
+}
+/* 主なボタン：黒（ダークでは白）の丸形 */
+.btn {
+  background: var(--panel-2);
+  border-color: transparent;
+  color: var(--text);
+}
+.btn.primary,
+.btn.on,
+.btn.chip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.end-turn,
+.btn.primary.end-turn {
+  border-radius: 99px;
+}
+.end-warn {
+  color: color-mix(in srgb, var(--down) 70%, var(--on-accent));
+}
+.battle-vs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  width: 100%;
+}
+.bv-side b {
+  display: block;
+  font-size: 2.3rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.bv-side b.lose {
+  color: var(--muted);
+}
+.bv-side small {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bv-side.r {
+  text-align: right;
+}
+.bv-x {
+  font-size: 0.75rem;
+  color: var(--muted);
+  padding: 0 8px 6px;
+}
+.battle-verdict {
+  width: 100%;
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--up);
+}
+.fs-chip {
+  color: var(--text);
+  background: color-mix(in srgb, var(--frame) 14%, var(--panel));
+}
+.fs-chip.c-white { --frame: #9aa1ad; }

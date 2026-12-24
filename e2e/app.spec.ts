@@ -16,7 +16,7 @@ test('召喚・BP修整（期限つき）・カードの表示', async ({ page }
   await expect(page.locator('.bp-expiry-note')).toContainText('ターン1（自分）のエンドで消える')
   await page.locator('.dock-bpbtn').nth(2).click()
   await expect(card.locator('.card-bp')).toHaveText('8000')
-  await expect(card.locator('.card-mods')).toContainText('今ターン')
+  await expect(card.locator('.card-diff')).toHaveText('▲3000')
   // ターン終了で消える予告
   await expect(page.locator('.end-turn')).toContainText('修整1が消える')
 })

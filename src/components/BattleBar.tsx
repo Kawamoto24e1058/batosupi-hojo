@@ -122,14 +122,23 @@ export function BattleBar({
         : '相打ち（両方破壊）'
   return (
     <div className="battle-bar" role="region" aria-label="バトル">
-      <div className="battle-info">
-        <span className="battle-tag">⚔ バトル</span>
-        <span>
-          {atk.name} <b className={atkBP >= blkBP ? 'win' : 'lose'}>{atkBP}</b>
-          <span className="vs"> vs </span>
-          {blk.name} <b className={blkBP >= atkBP ? 'win' : 'lose'}>{blkBP}</b>
-        </span>
+      {/* BP の比べ合い：大きな数字と、どちらがいくつ上かを文章で（BP 以外の効果はアプリでは判定しない） */}
+      <div className="battle-vs">
+        <div className="bv-side">
+          <b className={`num ${atkBP >= blkBP ? 'win' : 'lose'}`}>{atkBP}</b>
+          <small>{who(b.attacker.side, atk.name)}</small>
+        </div>
+        <span className="bv-x">vs</span>
+        <div className="bv-side r">
+          <b className={`num ${blkBP >= atkBP ? 'win' : 'lose'}`}>{blkBP}</b>
+          <small>{who(b.blocker.side, blk.name)}</small>
+        </div>
       </div>
+      <p className="battle-verdict">
+        {atkBP === blkBP
+          ? 'BP は同じ（相打ち）'
+          : `${atkBP > blkBP ? atk.name : blk.name}が BP で上回っています（差 ${Math.abs(atkBP - blkBP)}）`}
+      </p>
       <BattleFlow at={3} hint="ブロック時効果 → フラッシュ（防御側から交互）→ BPの低い方を破壊（同じなら両方）" />
       <FlashPanel game={game} dispatch={dispatch} onMagic={onMagic} />
       <div className="battle-actions">
